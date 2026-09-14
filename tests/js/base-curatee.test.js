@@ -234,3 +234,16 @@ test('tout objet comestible pour l\'humain n\'est pas bon pour l\'animal', () =>
   assert.ok(comestibles.some(({ brut }) => !brut.p.includes('appetissant_animal')));
   assert.ok(appetissants.some(({ brut }) => !brut.p.includes('comestible')));
 });
+
+test('aucun objet n\'est à la fois lourd et léger', () => {
+  // Une contradiction sans conséquence tant que le poids ne servait à rien —
+  // et un bogue le jour où il porte les énigmes. `aimant` et `balle de golf`
+  // étaient déclarés des deux façons : ils auraient activé LA PLAQUE DE CHARGE
+  // ET LE CAPTEUR FRAGILE, c'est-à-dire les deux moitiés d'une règle censée
+  // s'exclure. Le joueur en aurait conclu que la règle n'existe pas.
+  for (const nom of NOMS) {
+    const p = chercher(nom).proprietes;
+    assert.ok(!(p.includes('lourd') && p.includes('leger')),
+      `${nom} est déclaré lourd ET léger`);
+  }
+});

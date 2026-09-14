@@ -177,10 +177,31 @@ export const INTENSITE_SIGNAL = 2.2;
 const SIGNAL_ACTIF = 0x44dd88;
 const SIGNAL_INACTIF = 0xff5533;
 
-/** Couleur d'un voyant selon son état, en valeurs non bornées. */
-export function couleurSignal(actif) {
-  return new THREE.Color(actif ? SIGNAL_ACTIF : SIGNAL_INACTIF)
-    .multiplyScalar(INTENSITE_SIGNAL);
+/**
+ * Teinte d'attente du capteur fragile : bleu pâle, et non le rouge des autres.
+ *
+ * La couleur porte ici une information de RÈGLE, pas d'état. Rouge et vert
+ * disent « pas encore / c'est bon » ; le bleu dit « celui-ci ne demande pas la
+ * même chose ». Deux plaques au repos côte à côte, l'une rouge et l'autre
+ * bleue, posent la question avant qu'on ait rien essayé.
+ */
+const SIGNAL_FRAGILE = 0x4ab8e0;
+
+/**
+ * Couleur d'un voyant selon son état, en valeurs non bornées.
+ *
+ * Le capteur fragile rayonne MOINS fort au repos, et pour une raison de
+ * lisibilité et non de goût : sa vitre laisse voir le témoin ENTIER là où la
+ * plaque de charge n'en montre qu'une bordure de quelques centimètres. À
+ * intensité égale, la même valeur produit donc une dalle lumineuse d'un côté et
+ * un liseré de l'autre — c'est la surface qui change, pas le réglage. Le défaut
+ * est exactement celui du témoin d'un mètre de côté qui faisait rougir les
+ * bornes voisines, B-030, sous une autre forme.
+ */
+export function couleurSignal(actif, fragile = false) {
+  const teinte = actif ? SIGNAL_ACTIF : (fragile ? SIGNAL_FRAGILE : SIGNAL_INACTIF);
+  const intensite = (fragile && !actif) ? INTENSITE_SIGNAL * 0.34 : INTENSITE_SIGNAL;
+  return new THREE.Color(teinte).multiplyScalar(intensite);
 }
 
 let materiauxPartages = null;
@@ -1005,14 +1026,29 @@ export function porte({ ouverture = 2, hauteur = 2, etat = 'soigne' } = {}) {
  * c'est fait. Un mécanisme dont l'état se devine est un mécanisme qui produit
  * de la frustration au lieu de la réflexion.
  */
-export function socleReceptacle({ largeur = 1, etat = 'soigne' } = {}) {
+export function socleReceptacle({ largeur = 1, etat = 'soigne', type = 'plaque_pression' } = {}) {
   const groupe = new THREE.Group();
   groupe.name = 'socle';
   const m = materiaux();
 
+  // ─── Deux plaques, deux silhouettes ───────────────────────────────────────
+  //
+  // Le jeu demande tantôt une MASSE, tantôt quelque chose de LÉGER. Une règle
+  // à deux sens ne vaut que si les deux se distinguent AVANT d'essayer :
+  // sinon le joueur pose au hasard, constate, recommence — ce qui n'est pas
+  // résoudre une énigme, c'est en faire l'inventaire.
+  //
+  // La plaque de CHARGE est épaisse, encastrée, cerclée d'ambre : elle a l'air
+  // de devoir être écrasée. Le capteur FRAGILE est mince, affleurant, cerclé de
+  // bleu pâle, et une vitre le couvre : il a l'air de devoir être ménagé. Rien
+  // de tout cela n'a besoin d'être expliqué, et c'est le but.
+  const fragile = type === 'capteur_fragile';
+  const epaisseur = fragile ? 0.025 : 0.06;
+
   const plaque = new THREE.Mesh(
-    new THREE.BoxGeometry(largeur * MODULE, 0.06, largeur * MODULE), m.structure);
-  plaque.position.y = 0.03;
+    new THREE.BoxGeometry(largeur * MODULE, epaisseur, largeur * MODULE),
+    fragile ? m.ossature : m.structure);
+  plaque.position.y = epaisseur / 2;
   plaque.receiveShadow = true;
   groupe.add(plaque);
 
@@ -1025,21 +1061,25 @@ export function socleReceptacle({ largeur = 1, etat = 'soigne' } = {}) {
   // Une machine se signale par un liseré ; une boîte lumineuse ne signale rien.
   const temoin = new THREE.Mesh(
     new THREE.BoxGeometry(largeur * MODULE * 0.86, 0.02, largeur * MODULE * 0.86),
-    new THREE.MeshBasicMaterial({ color: couleurSignal(false) }));
-  temoin.position.y = 0.07;
+    new THREE.MeshBasicMaterial({ color: couleurSignal(false, fragile) }));
+  temoin.position.y = epaisseur + 0.01;
   groupe.add(temoin);
 
   // Plateau posé par-dessus : il masque le centre et ne laisse voir du témoin
   // qu'une bordure de quelques centimètres.
+  //
+  // Sur le capteur fragile, c'est une VITRE, pas une tôle — on voit la membrane
+  // au travers. Une chose qu'on doit ménager doit avoir l'air de se casser.
   const plateau = new THREE.Mesh(
-    new THREE.BoxGeometry(largeur * MODULE * 0.72, 0.03, largeur * MODULE * 0.72),
-    m.structure);
-  plateau.position.y = 0.075;
+    new THREE.BoxGeometry(largeur * MODULE * 0.72, fragile ? 0.012 : 0.03,
+      largeur * MODULE * 0.72),
+    fragile ? m.verre : m.structure);
+  plateau.position.y = epaisseur + 0.016;
   plateau.receiveShadow = true;
   groupe.add(plateau);
 
   groupe.userData.signaler = (actif) => {
-    temoin.material.color.copy(couleurSignal(actif));
+    temoin.material.color.copy(couleurSignal(actif, fragile));
   };
   return groupe;
 }
@@ -1185,6 +1225,119 @@ function texteEnTexture(page, rapport) {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
+}
+
+/**
+ * Casier mural : un mécanisme dont l'effet est un OBJET.
+ *
+ * ─── Pourquoi cette pièce existe ────────────────────────────────────────────
+ *
+ * Les énigmes du jeu avaient toutes la même forme : un mécanisme, une porte.
+ * « Une chose active une chose » demande autre chose — que la conséquence d'un
+ * geste soit VISIBLE et serve au geste suivant. Un verrou logique ne le fait
+ * pas : le joueur ne voit rien changer, il déduit. Un casier qui s'ouvre en
+ * montrant ce qu'il contient le fait sans un mot.
+ *
+ * La porte coulisse vers le HAUT, comme un rideau de comptoir. Vers le côté,
+ * elle disparaîtrait dans le mur voisin et l'on ne saurait pas d'où vient le
+ * mouvement ; vers le haut, elle se replie au-dessus de sa propre ouverture.
+ *
+ * Un liseré lumineux le range du bon côté de la règle que le joueur apprend en
+ * dix secondes : ce qui brille se manipule, ce qui est mat est du décor.
+ */
+export function casier({ largeur = 0.9, hauteur = 0.8, etat = 'soigne' } = {}) {
+  const groupe = new THREE.Group();
+  groupe.name = 'casier';
+  const m = materiaux();
+  const PROFONDEUR = 0.42;
+
+  // Caisson : quatre parois et un fond, laissés OUVERTS vers la pièce.
+  const paroi = (l, h, p, x, y, z) => {
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(l, h, p),
+      etat === 'envahi' ? m.panneau_use : m.panneau_propre);
+    piece.position.set(x, y, z);
+    piece.receiveShadow = true;
+    piece.castShadow = true;
+    return piece;
+  };
+  // ─── EN SAILLIE, pas encastré ─────────────────────────────────────────────
+  //
+  // Un casier creusé dans le mur suppose un trou dans le mur. Les cloisons sont
+  // des panneaux pleins : le caisson s'y enfonçait, et l'on n'en voyait qu'un
+  // liseré — un mécanisme invisible, donc inexistant, dans une salle dont il
+  // est le maillon central.
+  //
+  // Un coffret VISSÉ SUR la paroi règle la question sans toucher au mur, et il
+  // se lit mieux : une boîte qui dépasse attire l'œil, un renfoncement se
+  // confond avec le panneau voisin. Le local +Z pointe vers la pièce une fois
+  // le coffret tourné vers elle.
+  // Le FOND est faiblement émissif. Aucune lumière n'entre dans un coffret :
+  // son intérieur rendait un noir absolu, et ce qu'il contient y disparaissait
+  // — un casier qui s'ouvre sur du vide ne récompense rien. C'est la leçon de
+  // la fosse, dont les parois avaient le même défaut pour la même raison.
+  const fond = new THREE.Mesh(
+    new THREE.BoxGeometry(largeur, hauteur, 0.04),
+    new THREE.MeshStandardMaterial({
+      color: 0x6f7377, emissive: 0x2e3338, emissiveIntensity: 1,
+      roughness: 0.9, metalness: 0.05,
+    }));
+  fond.position.set(0, hauteur / 2, 0.02);
+  fond.receiveShadow = true;
+  groupe.add(fond);
+  groupe.add(paroi(0.04, hauteur, PROFONDEUR, -largeur / 2, hauteur / 2, PROFONDEUR / 2));
+  groupe.add(paroi(0.04, hauteur, PROFONDEUR, largeur / 2, hauteur / 2, PROFONDEUR / 2));
+  groupe.add(paroi(largeur, 0.04, PROFONDEUR, 0, 0.02, PROFONDEUR / 2));
+  groupe.add(paroi(largeur, 0.04, PROFONDEUR, 0, hauteur - 0.02, PROFONDEUR / 2));
+
+  // ─── Un LISERÉ, pas un panneau lumineux ───────────────────────────────────
+  //
+  // La première version émettait sur toute la face du coffret : sous la
+  // floraison, elle rendait un rectangle BLANC pur, et le casier se lisait comme
+  // une lampe posée au mur. C'est B-030, exactement — le témoin d'un mètre de
+  // côté qui faisait rougir les bornes voisines. Le défaut n'est jamais
+  // l'intensité, c'est la SURFACE : une machine se signale par un contour.
+  //
+  // Quatre barres fines autour de l'ouverture, donc, et une émission modérée.
+  for (const [l, h, x, y] of [
+    [largeur + 0.08, 0.04, 0, hauteur + 0.02],
+    [largeur + 0.08, 0.04, 0, -0.02],
+    [0.04, hauteur + 0.08, -largeur / 2 - 0.02, hauteur / 2],
+    [0.04, hauteur + 0.08, largeur / 2 + 0.02, hauteur / 2],
+  ]) {
+    // Ambre, et non le blanc des plafonniers. `COULEUR_SPOT` est déjà une
+    // valeur non bornée — 2,2 fois un blanc — si bien que la moindre émission
+    // la rendait BLANC PUR sous la floraison : le coffret se lisait comme une
+    // lampe. Un liseré n'a pas à éclairer, seulement à se voir.
+    const barre = new THREE.Mesh(new THREE.BoxGeometry(l, h, 0.035),
+      new THREE.MeshStandardMaterial({
+        color: 0x1c2226, emissive: 0xd8a33a, emissiveIntensity: 0.55,
+        roughness: 0.4, metalness: 0.3,
+      }));
+    barre.position.set(x, y, PROFONDEUR + 0.018);
+    groupe.add(barre);
+  }
+
+  const rideau = new THREE.Mesh(
+    new THREE.BoxGeometry(largeur, hauteur, 0.05), m.structure);
+  rideau.castShadow = true;
+  groupe.add(rideau);
+
+  /** 0 = fermé, 1 = ouvert. Le rideau remonte au-dessus de son ouverture. */
+  groupe.userData.ouvrir = (progression) => {
+    const p = Math.min(1, Math.max(0, progression));
+    // Il s'ENROULE en haut de son ouverture, comme un rideau de comptoir : il
+    // rapetisse et son bord haut ne bouge pas. Une première version le faisait
+    // monter ET rapetisser, si bien qu'il finissait en barre noire flottant
+    // au-dessus du meuble, détachée de lui — on ne comprenait plus d'où elle
+    // venait, et le mouvement cessait d'expliquer quoi que ce soit.
+    const reste = Math.max(0.08, 1 - p * 0.92);
+    rideau.scale.y = reste;
+    rideau.position.set(0, hauteur - (hauteur * reste) / 2, PROFONDEUR - 0.01);
+    // Il ne disparaît jamais : un rideau qui s'évapore se lit comme un défaut
+    // d'affichage, tandis qu'un rouleau visible reste la cause du passage.
+  };
+  groupe.userData.ouvrir(0);
+  return groupe;
 }
 
 /** Profondeur d'une fosse, en mètres. Assez pour qu'on n'en voie pas le fond. */

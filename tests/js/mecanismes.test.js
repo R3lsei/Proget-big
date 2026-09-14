@@ -12,7 +12,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { PROPRIETES } from '../../game/js/perception/vocabulaire.js';
-import { CATEGORIES, chercher } from '../../game/js/perception/base/index.js';
+import { CATEGORIES, NOMS, chercher } from '../../game/js/perception/base/index.js';
 import {
   RECEPTACLES, IDS_RECEPTACLES, PROPRIETES_JOUEUR,
   activePar, receptaclesActifs, circuitOuvert, receptaclesRequis,
@@ -189,7 +189,21 @@ test('chaque réceptacle admet plusieurs solutions', () => {
 test('aucun réceptacle n\'est activé par la moitié du catalogue', () => {
   // Un réceptacle qu'une grande partie des objets active n'exige plus rien : la
   // salle qui s'appuie dessus n'est plus une énigme.
+  //
+  // ─── Sauf la famille du POIDS, et il faut dire pourquoi ───────────────────
+  //
+  // « Léger » couvre la moitié de la base, et c'est voulu : le poids est la
+  // moitié LISIBLE du langage des énigmes, celle qu'aucun joueur n'a besoin
+  // d'apprendre. Sa difficulté ne vient pas de la rareté mais de l'OPPOSITION —
+  // après une salle passée à chercher le plus lourd, un capteur qu'une masse
+  // bloque punit exactement l'habitude qu'on vient de prendre. Le pourcentage
+  // ne mesure pas cela.
+  //
+  // On n'abandonne pas la garde pour autant : elle est remplacée, pour cette
+  // famille, par l'invariant qui compte réellement — aucun objet ne doit
+  // activer les deux plaques à la fois. C'est le test suivant.
   for (const id of IDS_RECEPTACLES) {
+    if (RECEPTACLES[id].famille === 'poids') continue;
     if (RECEPTACLES[id].permissif) continue;
     const proportion = objetsActivant(id, CATALOGUE).length / CATALOGUE.length;
     assert.ok(proportion <= 0.5,
@@ -216,4 +230,22 @@ test('objetsActivant se restreint au catalogue fourni', () => {
   const salle = [chercher('éponge'), chercher('mouchoir'), chercher('brique')];
   assert.deepEqual(objetsActivant('plaque_pression', salle).map((e) => e.nom), ['brique']);
   assert.deepEqual(objetsActivant('rail_magnetique', salle), []);
+});
+
+
+test('les deux plaques de poids s\'excluent, objet par objet', () => {
+  // L'invariant qui remplace la règle du pourcentage pour cette famille, et il
+  // est plus fort qu'elle : si un seul objet activait la plaque de charge ET le
+  // capteur fragile, la règle cesserait d'exister aux yeux du joueur — il
+  // poserait la même chose partout et conclurait que le jeu se moque de lui.
+  //
+  // Deux entrées de la base l'auraient fait : `aimant` et `balle de golf`
+  // étaient déclarées lourdes ET légères. Corrigées, mais ce test les aurait
+  // attrapées — et attrapera la prochaine.
+  for (const nom of NOMS) {
+    const p = chercher(nom).proprietes;
+    const charge = activePar('plaque_pression', p);
+    const fragile = activePar('capteur_fragile', p);
+    assert.ok(!(charge && fragile), `${nom} active les DEUX plaques`);
+  }
 });

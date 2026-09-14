@@ -205,6 +205,40 @@ export function solPorte(chambre, x, z, rayon) {
   return points.every(([px, pz]) => solPresent(chambre, px, pz));
 }
 
+/**
+ * Position d'un casier mural, en mètres.
+ *
+ * ─── Pourquoi une fonction, et pas deux calculs ────────────────────────────
+ *
+ * Parce que DEUX programmes en ont besoin : le bâtisseur, qui pose le coffret,
+ * et la déclaration de chambre, qui doit y poser son contenu au même endroit.
+ * La salle 2 a déjà payé le prix d'une divergence de ce genre — des plaques
+ * déclarées au-delà du gouffre et bâties en deçà — et rien ne pouvait le voir,
+ * puisque chacun des deux calculs était juste de son côté.
+ *
+ * Le coffret est VISSÉ SUR la paroi et dépasse dans la pièce : les cloisons
+ * sont pleines, un casier encastré s'y enfoncerait et l'on n'en verrait rien.
+ */
+export function positionCasier(chambre, decl) {
+  const [nx, nz] = ORIENTATIONS[decl.mur ?? 'sud'].normale;
+  const { largeur, profondeur } = chambre.taille;
+  const murEnX = nx === 0;
+  const recul = (murEnX ? enMetres(profondeur) : enMetres(largeur)) / 2;
+  return {
+    x: murEnX ? enMetres(decl.long ?? 0) : nx * (recul - 0.03),
+    y: decl.hauteurPose ?? 0.55,
+    z: murEnX ? nz * (recul - 0.03) : enMetres(decl.long ?? 0),
+    rotation: Math.atan2(-nx, -nz),
+    // Le contenu repose au fond du coffret, donc décalé vers l'intérieur de la
+    // pièce de sa profondeur : c'est cette valeur-là qu'une chambre doit
+    // utiliser pour poser ce qu'elle enferme.
+    profondeur: PROFONDEUR_CASIER,
+  };
+}
+
+/** Débord d'un casier dans la pièce, en mètres. Repris de `kit.casier`. */
+export const PROFONDEUR_CASIER = 0.42;
+
 /** Le seuil de sortie : plan du mur percé, et direction pour le franchir. */
 export function seuilDe(chambre) {
   const murDeSortie = chambre.porte?.mur ?? 'nord';

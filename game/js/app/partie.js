@@ -368,6 +368,18 @@ export function demarrer(canvas, indexChambre = 0) {
    * son téléphone d'une console veut la pirater, pas lâcher son téléphone
    * dessus. L'ordre inverse rendrait le piratage presque impossible à déclencher.
    */
+  /**
+   * Objets que la main peut atteindre : tout, sauf ce qu'un casier fermé garde.
+   *
+   * Un casier à moitié ouvert ne rend pas encore son contenu : le seuil est haut
+   * pour que le joueur voie le rideau se lever AVANT de pouvoir se servir, ce
+   * qui lie la cause à l'effet au lieu de les faire coïncider.
+   */
+  function atteignables() {
+    return objets.filter((corps) => !corps.enferme
+      || (bati.casiers?.get(corps.enferme)?.progression ?? 0) > 0.75);
+  }
+
   function agir() {
     const cible = terminalAPortee(joueur, bati.terminaux);
     if (cible && !etat.enclenches.has(cible.instance)) {
@@ -376,7 +388,7 @@ export function demarrer(canvas, indexChambre = 0) {
       return { action: 'enclenche', terminal: cible.instance };
     }
 
-    const resultat = basculerPrise(joueur, objets, bati.receptacles, PORTEE_SAISIE);
+    const resultat = basculerPrise(joueur, atteignables(), bati.receptacles, PORTEE_SAISIE);
     etat.dernierMessage = {
       pris: () => `Vous prenez ${resultat.objet}.`,
       pose: () => `${resultat.objet} repose sur ${resultat.receptacle}.`,
@@ -648,6 +660,15 @@ export function demarrer(canvas, indexChambre = 0) {
       pont.deployer(pont.progression);
       if (pont.progression > 0.98) etat.deployees.add(id);
     }
+    // Les casiers suivent les faits, comme les passerelles. Ils n'ouvrent aucun
+    // passage : ils rendent un objet ATTEIGNABLE, ce que le vérificateur sait
+    // déjà exprimer par les zones. Rien de neuf à lui apprendre, donc.
+    for (const [id, coffret] of bati.casiers ?? []) {
+      const cible = circuitOuvert(coffret.condition, faits) ? 1 : 0;
+      coffret.progression += Math.sign(cible - coffret.progression)
+        * Math.min(Math.abs(cible - coffret.progression), dt * 1.2);
+      coffret.ouvrir(coffret.progression);
+    }
     etat.faits = faits;
 
     etat.ouverte = circuitOuvert(chambre.sortie, faits);
@@ -683,7 +704,11 @@ export function demarrer(canvas, indexChambre = 0) {
 
     camera.position.set(joueur.x, joueur.y + HAUTEUR_YEUX, joueur.z);
     camera.rotation.set(joueur.pitch, joueur.yaw, 0, 'YXZ');
-    etat.vise = objetVise(joueur, objets, PORTEE_SAISIE)?.nom ?? null;
+    // Les objets encore sous clé ne sont ni visables ni prenables. Ils existent
+    // physiquement — ils tombent, ils reposent — mais la main ne les atteint
+    // pas : c'est ce qui rend la chaîne du casier obligatoire plutôt que
+    // décorative.
+    etat.vise = objetVise(joueur, atteignables(), PORTEE_SAISIE)?.nom ?? null;
 
     // ─── Notes de service ────────────────────────────────────────────────────
     //

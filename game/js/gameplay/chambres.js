@@ -113,7 +113,11 @@ const SERRE = {
   // DISTINCTS. C'est précisément le cas que le vérificateur de résolubilité sait
   // détecter, et la raison pour laquelle il ne se contente pas d'une suite de
   // vérifications indépendantes.
-  objets: ['brique', 'pot de fleurs', 'tournevis', 'arrosoir'],
+  // Une MASSE, quelque chose de LÉGER, et de quoi ponter. Les deux plaques du
+  // fond ne demandent plus la même chose : c'est là qu'on apprend que le poids
+  // a deux sens, et que « le plus lourd qu'on trouve » cesse d'être une
+  // stratégie. L'arrosoir et le pot restent comme fausses pistes lourdes.
+  objets: ['brique', 'pot de fleurs', 'éponge', 'tournevis', 'arrosoir'],
   // `tournevis` est conducteur et allongé : il ponte le boîtier. Aucun objet de
   // la salle n'est programmable — la console est donc la voie de qui montre un
   // téléphone à la caméra, le boîtier celle de qui n'en a pas.
@@ -122,6 +126,7 @@ const SERRE = {
   poses: {
     brique: { x: -1.4, z: 2.6 },
     'pot de fleurs': { x: 1.6, z: 2.8 },
+    'éponge': { x: -3.2, z: 3.2 },
     tournevis: { x: 0.2, z: 1.6 },
     arrosoir: { x: 4.2, z: 3.0 },
   },
@@ -152,14 +157,24 @@ const SERRE = {
     plateforme: 'pont',
   },
   dans: {
-    plaque_gauche: 'plateforme',
-    plaque_droite: 'plateforme',
+    plaque_charge: 'plateforme',
+    capteur: 'plateforme',
   },
   // Au-delà du gouffre : c'est ce qui rend le pont indispensable, et non
   // seulement utile pour atteindre la porte.
+  // ─── Le poids a DEUX sens, et c'est ce que cette salle enseigne ───────────
+  //
+  // Deux plaques à tenir en même temps, mais qui ne demandent PAS la même
+  // chose : l'une une masse, l'autre quelque chose de léger qu'une masse
+  // bloquerait. Après une salle entière passée à chercher le plus lourd, le
+  // capteur punit exactement l'habitude qu'on vient de prendre — et c'est une
+  // meilleure leçon qu'une difficulté supplémentaire.
+  //
+  // Elles se distinguent avant d'être essayées : la charge est épaisse et
+  // cerclée d'ambre, le capteur mince, vitré et cerclé de bleu.
   receptacles: {
-    plaque_gauche: { type: 'plaque_pression', x: -3, z: -2.7 },
-    plaque_droite: { type: 'plaque_pression', x: 3, z: -2.7 },
+    plaque_charge: { type: 'plaque_pression', x: -3, z: -2.7 },
+    capteur: { type: 'capteur_fragile', x: 3, z: -2.7 },
   },
   terminaux: {
     // DEUX voies pour la même passerelle : la console demande de l'informatique,
@@ -189,9 +204,9 @@ const SERRE = {
   // et c'est là que le jeu commence à faire confiance au joueur.
   consigne: {
     titre: 'Serre — consignes de sécurité',
-    corps: 'Les DEUX plaques doivent rester enfoncées en même temps. '
-      + 'Franchissement de la fosse par passerelle uniquement.',
-    rappel: 'La passerelle se commande depuis un terminal de ce côté-ci.',
+    corps: 'Les DEUX plaques ensemble. Plaque de CHARGE (ambre) : une masse. '
+      + 'Capteur FRAGILE (bleu) : charge légère uniquement, une masse le bloque.',
+    rappel: 'Pontage du boîtier : une pièce métallique et allongée suffit.',
   },
   // Notes de service : la voie diégétique, qui prend le relais des consignes.
   // Elles se lisent sur les terminaux, donc seulement si on les cherche — c'est
@@ -199,13 +214,15 @@ const SERRE = {
   // enseigne, le journal récompense.
   notes: {
     console: 'JOURNAL — 12/09. Passerelle bloquée en position rentrée. '
-      + 'Déverrouillage logiciel possible depuis n\'importe quel terminal du réseau.',
-    boitier: 'ÉTIQUETTE — Commande manuelle. Ponter les deux contacts avec une '
-      + 'pièce métallique allongée en cas de coupure réseau.',
+      + 'Déverrouillage logiciel depuis n\'importe quel terminal du réseau : '
+      + 'il faut un appareil programmable.',
+    boitier: 'ÉTIQUETTE — Commande manuelle. Deux contacts nus : les RELIER '
+      + 'avec une pièce métallique allongée (tige, tournevis, clé). '
+      + 'Le courant doit passer de l\'un à l\'autre.',
   },
   // La sortie exige les deux plaques ET la passerelle : sans elle, les plaques
   // sont hors d'atteinte de l'autre côté du gouffre.
-  sortie: { toutes: ['plaque_gauche', 'plaque_droite', 'pont'] },
+  sortie: { toutes: ['plaque_charge', 'capteur', 'pont'] },
   porte: { mur: 'nord', ouverture: 2 },
   // Plus de lierre procédural : ses tiges filiformes juraient à côté des vrais
   // modèles, et l'une d'elles se retrouvait derrière la verrière en arc. La
@@ -264,14 +281,28 @@ const HALLE = {
   hauteur: 5,
   verriere: 'ouest',
 
-  objets: ['brique', 'pot de fleurs', 'tournevis', 'extincteur', 'éponge'],
+  // ─── AUCUNE masse au sol, et c'est tout le sujet de la salle ──────────────
+  //
+  // L'extincteur est la seule chose assez lourde pour la plaque de charge, et
+  // il est ENFERMÉ. La salle ne se résout donc pas en ramassant : il faut
+  // d'abord ouvrir le casier, et le casier ne s'ouvre qu'avec du léger. Une
+  // chose en active une autre, littéralement.
+  //
+  // Laisser une seule masse traîner au sol court-circuiterait toute la chaîne,
+  // et le joueur ne saurait même pas qu'il y en avait une.
+  objets: ['tournevis', 'éponge', 'couteau', 'arrosoir', 'extincteur'],
   // Tous du côté du départ, à l'écart de la plaque et de la console.
   poses: {
-    brique: { x: -2.0, z: 3.6 },
-    'pot de fleurs': { x: 2.4, z: 4.2 },
     tournevis: { x: -0.4, z: 2.4 },
-    extincteur: { x: 4.6, z: 3.0 },
     'éponge': { x: 1.2, z: 4.6 },
+    couteau: { x: -2.6, z: 4.0 },
+    arrosoir: { x: 4.6, z: 3.0 },
+    // DANS le casier, et pas « à peu près » : ces coordonnées SONT celles du
+    // coffret. La salle 2 a déjà payé cette leçon — une déclaration `dans` que
+    // la géométrie contredit donne une salle prouvée juste et bâtie fausse, et
+    // le vérificateur ne peut rien y voir. Le casier est sur le mur sud, à
+    // -4,8 modules, et son coffret dépasse de 42 cm dans la pièce.
+    extincteur: { x: -4.8, z: 5.78 },
   },
 
   // La mezzanine occupe toute la largeur du fond et porte la sortie. Son
@@ -329,11 +360,35 @@ const HALLE = {
     },
   ],
 
+  // ─── La chaîne, en trois maillons ─────────────────────────────────────────
+  //
+  //   1. le boîtier      déverrouille le levage, la passerelle DESCEND
+  //   2. le capteur      quelque chose de léger → le CASIER s'ouvre
+  //   3. la masse dedans sur la plaque de charge → la passerelle REMONTE
+  //
+  // Chaque maillon a un effet qu'on VOIT : la passerelle bouge, le rideau du
+  // casier remonte, la passerelle repart. C'est ce qui distingue une chaîne
+  // d'une suite de cases à cocher — le joueur n'a jamais à déduire ce qu'il
+  // vient de débloquer, il le regarde.
   receptacles: {
-    // AU SOL, à quatre mètres de l'élévateur. C'est la distance qui fait la
-    // leçon : on pose, on marche, on embarque pendant que ça monte.
+    // Le capteur est au DÉPART, accessible tout de suite : c'est le maillon
+    // qu'on peut résoudre avant d'avoir rien compris d'autre, et sa récompense
+    // explique la suite.
+    capteur_casier: { type: 'capteur_fragile', x: -3.6, z: 3.0 },
+    // La plaque de charge, à quatre mètres de l'élévateur. C'est la distance
+    // qui fait la leçon : on pose, on marche, on embarque pendant que ça monte.
     plaque_rappel: { type: 'plaque_pression', x: -2.6, z: 0.6 },
   },
+
+  // Le casier, et la masse qu'il enferme. C'est le seul objet assez lourd de
+  // toute la salle : sans lui, la plaque de charge reste morte.
+  casiers: [
+    // AU SOL, et non accroché en hauteur : ce qu'il contient doit reposer sur
+    // quelque chose, et la physique du jeu ne connaît que le plancher. Une
+    // étagère perchée aurait demandé un collider par casier pour que son contenu
+    // ne tombe pas — un mécanisme entier pour un détail de mise en scène.
+    { id: 'casier', mur: 'sud', long: -4.8, hauteurPose: 0, hauteur: 1.5, condition: 'capteur_casier' },
+  ],
   terminaux: {
     // Deux voies pour le même déverrouillage, comme toujours : la console
     // demande de l'informatique, le boîtier seulement de quoi ponter deux
@@ -348,8 +403,8 @@ const HALLE = {
     boitier_levage: { type: 'boitier_commande', x: -5.2, z: 2.0 },
   },
 
-  zones: { mezzanine: 'monte_charge' },
-  dans: {},
+  zones: { mezzanine: 'monte_charge', casier: 'capteur_casier' },
+  dans: { extincteur: 'casier' },
   sortie: 'monte_charge',
   // La porte est SUR la mezzanine. `aFranchi` teste désormais la hauteur :
   // sans cela, passer dessous au rez-de-chaussée aurait terminé la salle.

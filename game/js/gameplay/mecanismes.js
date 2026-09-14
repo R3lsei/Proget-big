@@ -46,10 +46,37 @@ import { permet } from '../perception/affordances.js';
  */
 export const RECEPTACLES = Object.freeze({
   plaque_pression: {
-    libelle: 'Plaque de pression',
+    libelle: 'Plaque de charge',
     accepte: 'lourd',
     refuseLeJoueur: true,
+    famille: 'poids',
     indice: 'Il faut la maintenir enfoncée par autre chose que soi.',
+  },
+  capteur_fragile: {
+    libelle: 'Capteur fragile',
+    // ─── La deuxième moitié du système de poids ─────────────────────────────
+    //
+    // La plaque de charge demande une MASSE ; celui-ci demande l'inverse, et
+    // c'est ce qui fait du poids un vrai langage plutôt qu'un seul seuil à
+    // franchir. Une règle qui n'a qu'un sens ne se retient pas : on finit par
+    // poser « le plus lourd qu'on trouve » partout, sans réfléchir. Deux sens,
+    // et chaque plaque redevient une question.
+    //
+    // `sans: lourd` est écrit explicitement plutôt que de se fier à l'absence
+    // de la propriété : deux entrées de la base portaient LOURD ET LÉGER à la
+    // fois — l'aimant et la balle de golf — et auraient donc activé les deux
+    // plaques. Le vocabulaire est corrigé et un test l'interdit désormais, mais
+    // la règle doit rester juste même si une contradiction revient.
+    accepte: { toutes: ['leger', { sans: ['lourd'] }] },
+    refuseLeJoueur: true,
+    // Marqué comme appartenant à la famille du POIDS. C'est ce qui l'exempte de
+    // la règle « aucun réceptacle ne doit être activé par la moitié du
+    // catalogue » — voir le test, qui explique pourquoi cette règle-là ne
+    // décrit pas ce qu'un système de poids doit garantir, et par quoi elle est
+    // remplacée pour cette famille.
+    famille: 'poids',
+    indice: 'La membrane est intacte. Une masse la bloquerait — il lui faut '
+      + 'quelque chose de léger.',
   },
   plaque_sensible: {
     libelle: 'Plaque sensible',

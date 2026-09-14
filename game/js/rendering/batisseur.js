@@ -24,13 +24,14 @@ import {
   sol, mur, murPerce, porte, paroiCourbe, plafondCaissons, lumiereSpot, COULEUR_SPOT,
   jardiniere, lierre, socleReceptacle, materiaux,
   borneTerminal, passerelle, fosse, panneauConsigne,
-  mezzanine, elevateur, EPAISSEUR_ELEVATEUR,
+  mezzanine, elevateur, EPAISSEUR_ELEVATEUR, casier,
 } from './kit.js';
 import { boiteDePlateforme } from '../physics/plateforme.js';
 import { mettreEnPage, placerConsigne } from './consigne.js';
 import { formeDe, encombrement, TEINTES } from './formes.js';
 import {
   ORIENTATIONS, dallesDe, departDe, seuilDe, aFranchi, solPresent, solPorte, FLECHE_VERRIERE,
+  positionCasier, PROFONDEUR_CASIER,
 } from './plan.js';
 
 // La géométrie d'une chambre — orientations, dalles, seuil, départ — a été
@@ -196,7 +197,11 @@ export function batir(chambre) {
 
   const receptacles = new Map();
   for (const [instance, decl] of Object.entries(chambre.receptacles ?? {})) {
-    const socle = socleReceptacle({ etat });
+    // Le TYPE décide de l'apparence : une plaque de charge et un capteur fragile
+    // ne demandent pas la même chose, et doivent donc se distinguer avant d'être
+    // essayés. Le passer ici évite qu'un troisième endroit décide de la forme
+    // d'un mécanisme — la déclaration de chambre est la seule source.
+    const socle = socleReceptacle({ etat, type: typeDe(decl) });
     socle.position.set(enMetres(decl.x ?? 0), 0, enMetres(decl.z ?? 0));
     groupe.add(socle);
     // La boîte du réceptacle sert à savoir si un objet y repose. Elle est
@@ -223,6 +228,35 @@ export function batir(chambre) {
     });
     // La borne est un obstacle : on ne traverse pas une console.
     ajouterColliders(borne, colliders);
+  }
+
+  // ─── Casiers ──────────────────────────────────────────────────────────────
+  //
+  // Le maillon qui manquait aux énigmes : un mécanisme dont l'effet est un
+  // OBJET. Ce qu'il contient est posé par `poserObjets` comme n'importe quel
+  // objet de la salle — le casier ne le possède pas, il le CACHE. C'est le
+  // vérificateur de résolubilité qui sait que l'objet est hors d'atteinte tant
+  // que le casier est fermé, par la déclaration `dans`, et il le sait déjà : on
+  // n'a rien eu à lui apprendre.
+  const casiers = new Map();
+  for (const decl of chambre.casiers ?? []) {
+    const meuble = casier({
+      largeur: decl.largeur ?? 0.9, hauteur: decl.hauteur ?? 0.8, etat,
+    });
+    // La position vient de `plan.js`, qui fait autorité : la chambre s'en sert
+    // pour poser ce que le casier enferme, et deux formules parallèles pour le
+    // même coffret finiraient par se contredire.
+    const pose = positionCasier(chambre, decl);
+    meuble.position.set(pose.x, pose.y, pose.z);
+    // Tourné vers l'INTÉRIEUR, comme tout ce qui est accroché à un mur.
+    meuble.rotation.y = pose.rotation;
+    groupe.add(meuble);
+    casiers.set(decl.id, {
+      condition: decl.condition,
+      groupe: meuble,
+      ouvrir: meuble.userData.ouvrir,
+      progression: 0,
+    });
   }
 
   const passerelles = new Map();
@@ -331,6 +365,7 @@ export function batir(chambre) {
     terminaux,
     passerelles,
     elevateurs,
+    casiers,
     objets: poserObjets(chambre, groupe),
     eclairage,
     porte: {
@@ -383,8 +418,23 @@ function poserObjets(chambre, groupe) {
     const { largeur, hauteur, profondeur } = encombrement(formeDe(nom, entree.proprietes));
     maillage.name = `objet_${nom}`;
 
+    // ─── Ce qu'un casier enferme ne se prend pas à travers son rideau ────────
+    //
+    // Le coffret n'a pas de collision — et n'en aurait pas sauvé : la prise se
+    // décide par la DISTANCE, pas par un rayon. Un extincteur rangé derrière un
+    // rideau fermé restait donc ramassable en s'approchant du meuble, et toute
+    // la chaîne de la halle se sautait sans même savoir qu'elle existait.
+    //
+    // Le corps porte donc le nom de sa prison, et la boucle de jeu retire de la
+    // liste des objets visables ceux dont le casier est encore fermé. Le mot
+    // vient de la déclaration `dans`, celle-là même que le vérificateur lit :
+    // une seule source, donc aucune chance qu'elles se contredisent.
+    const prison = (chambre.casiers ?? []).some((c) => c.id === chambre.dans?.[nom])
+      ? chambre.dans[nom] : null;
+
     const corps = {
       nom,
+      enferme: prison,
       proprietes: entree.proprietes,
       x: enMetres(pose.x), y: 0, z: enMetres(pose.z),
       vy: 0, auSol: true,
@@ -501,6 +551,9 @@ export function boiteObjet(corps) {
  * la divergence qui avait fait pousser de l'herbe au-dessus du gouffre, et elle
  * se reproduit à chaque fois qu'on recalcule une géométrie de son côté.
  */
+/** Type d'un réceptacle déclaré, forme courte ou longue. */
+const typeDe = (declaration) => (typeof declaration === 'string' ? declaration : declaration?.type);
+
 function depuisBox3Plateforme(forme, hauteur) {
   const b = boiteDePlateforme(forme, hauteur);
   return depuisCentre(

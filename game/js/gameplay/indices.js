@@ -60,16 +60,16 @@ const PARCOURS = Object.freeze({
   c02_serre: [
     {
       quand: (f) => f.has('pont'),
-      texte: 'La fosse ne se franchit que par la passerelle, et elle ne sort '
-        + 'que si l\'on commande le pont. Deux terminaux le font : la console '
-        + 'réseau demande un appareil PROGRAMMABLE, le boîtier seulement de quoi '
-        + 'ponter deux contacts — quelque chose de métallique et d\'allongé.',
+      texte: 'La fosse ne se franchit que par la passerelle. Le boîtier la '
+        + 'commande : ses deux contacts sont nus, il faut les RELIER l\'un à '
+        + 'l\'autre — une tige de métal fait le pont, le courant passe. '
+        + 'Approchez-vous du boîtier, son étiquette le dit.',
     },
     {
-      quand: (f) => f.has('plaque_gauche') && f.has('plaque_droite'),
-      texte: 'Les deux plaques doivent être enfoncées EN MÊME TEMPS. Il faut '
-        + 'donc deux objets lourds DISTINCTS : un seul, déplacé de l\'une à '
-        + 'l\'autre, ne tiendra jamais les deux.',
+      quand: (f) => f.has('plaque_charge') && f.has('capteur'),
+      texte: 'Les deux plaques ensemble, mais elles ne demandent PAS la même '
+        + 'chose. L\'ambre, épaisse, veut une masse. La bleue, vitrée, est un '
+        + 'capteur fragile : une masse la bloque, il lui faut du léger.',
     },
     {
       quand: () => false,
@@ -77,19 +77,26 @@ const PARCOURS = Object.freeze({
     },
   ],
 
+  // Trois maillons, trois étapes d'aide. Chacune nomme la PROCHAINE question et
+  // s'efface dès qu'elle est résolue — c'est ce qui fait la différence entre
+  // une aide et une solution qu'on aurait mise en plusieurs fois.
   c03_halle: [
     {
       quand: (f) => f.has('console_levage') || f.has('boitier_levage'),
       texte: 'La passerelle est garée en haut et ne bougera pas tant que le '
-        + 'levage est condamné. Il se déverrouille à un terminal : la console '
-        + 'veut un appareil programmable, le boîtier une pièce métallique '
-        + 'allongée.',
+        + 'levage est condamné. Le boîtier a deux contacts nus : les RELIER '
+        + 'l\'un à l\'autre suffit — une tige de métal, et le courant passe.',
+    },
+    {
+      quand: (f) => f.has('capteur_casier'),
+      texte: 'Rien ici n\'est assez lourd pour la plaque de charge : la masse '
+        + 'est au casier, et le casier obéit au capteur bleu. Un capteur '
+        + 'fragile : posez-y quelque chose de LÉGER, une masse le bloquerait.',
     },
     {
       quand: (f) => f.has('plaque_rappel'),
-      texte: 'La passerelle est descendue, mais en bas elle ne relie plus rien. '
-        + 'C\'est la plaque de charge qui la renvoie en haut — et elle reste '
-        + 'enfoncée toute seule si l\'on y pose quelque chose de lourd.',
+      texte: 'Le casier est ouvert. Ce qu\'il contient est assez lourd pour la '
+        + 'plaque de charge, et c\'est elle qui renvoie la passerelle en haut.',
     },
     {
       quand: (f) => f.has('monte_charge'),

@@ -49,7 +49,7 @@ export const OUTILS = {
   'allumette':          { a: 'une', p: ['rigide', 'mince', 'allonge', 'inflammable', 'emet_lumiere', 'leger'] },
   'bougie':             { a: 'une', p: ['rigide', 'allonge', 'inflammable', 'emet_lumiere', 'odorant', 'tenable_une_main'] },
   'extincteur':         { a: 'un',  p: ['rigide', 'lourd', 'creux', 'porte_texte', 'emet_son'] },
-  'aimant':             { a: 'un',  p: ['rigide', 'lourd', 'magnetique', 'conducteur', 'tenable_une_main', 'leger'] },
+  'aimant':             { a: 'un',  p: ['rigide', 'magnetique', 'conducteur', 'tenable_une_main', 'leger'] },
   'pile':               { a: 'une', p: ['rigide', 'creux', 'alimente', 'conducteur', 'porte_texte', 'leger', 'tenable_une_main'] },
   'batterie externe':   { a: 'une', p: ['rigide', 'plat', 'electronique', 'alimente', 'porte_texte', 'tenable_une_main'], syn: ['powerbank'] },
   'câble électrique':   { a: 'un',  p: ['souple', 'allonge', 'mince', 'conducteur', 'inflammable'], syn: ['fil électrique'] },

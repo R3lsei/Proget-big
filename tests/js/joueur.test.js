@@ -73,7 +73,16 @@ test('les objets sont posés dans la pièce et accessibles', () => {
     const { bati } = partie(CHAMBRES.indexOf(chambre));
     const demiL = chambre.taille.largeur * MODULE / 2;
     const demiP = chambre.taille.profondeur * MODULE / 2;
+    // Un objet ENFERMÉ dans un casier est légitimement contre la paroi : le
+    // coffret est vissé dessus et ne dépasse que de quarante centimètres. Il
+    // n'échappe pas à toute vérification pour autant — l'invariant « ce qu'un
+    // casier enferme est posé dans ce casier » est plus exigeant que celui-ci,
+    // puisqu'il impose une position précise et non une simple marge.
+    const enfermes = new Set(Object.entries(chambre.dans ?? {})
+      .filter(([, zone]) => (chambre.casiers ?? []).some((c) => c.id === zone))
+      .map(([nom]) => nom));
     for (const [nom, corps] of bati.objets) {
+      if (enfermes.has(nom)) continue;
       assert.ok(Math.abs(corps.x) < demiL - 0.3 && Math.abs(corps.z) < demiP - 0.3,
         `${chambre.id} : « ${nom} » posé dans un mur`);
     }
@@ -255,17 +264,36 @@ test('la serre exige deux objets distincts ET la passerelle', () => {
     enclenches, bati.passerelles));
 
   teleporter(joueur, 0, 3);
-  poser('brique', instances[0]);
+  poser('brique', 'plaque_charge');
   simuler(joueur, objets, bati, 0.3);
   assert.equal(ouverte(), false, 'une seule plaque suffit alors qu\'il en faut deux');
 
-  poser('pot de fleurs', instances[1]);
+  // ─── Le poids a DEUX sens, et c'est la leçon de cette salle ───────────────
+  //
+  // Une masse sur le capteur fragile ne l'active PAS : elle le bloque. C'est ce
+  // qui punit l'habitude prise en salle 1 — « prendre le plus lourd qu'on
+  // trouve » — et transforme une répétition en apprentissage.
+  poser('pot de fleurs', 'capteur');
+  simuler(joueur, objets, bati, 0.3);
+  assert.equal(ouverte(), false,
+    'une masse active le capteur fragile, qu\'elle devrait bloquer');
+
+  // On RETIRE la masse avant d'essayer autre chose : la laisser là ferait
+  // reposer deux objets sur le même capteur, et l'on ne saurait plus lequel des
+  // deux le test mesure.
+  const pot = bati.objets.get('pot de fleurs');
+  pot.x = 0; pot.z = 3.4; pot.y = 0;
+  simuler(joueur, objets, bati, 0.3);
+
+  poser('éponge', 'capteur');
   simuler(joueur, objets, bati, 0.3);
   assert.equal(ouverte(), false, 'les plaques ouvrent la sortie sans la passerelle');
 
   enclenches = enclencher(enclenches, 'boitier');
   simuler(joueur, objets, bati, 0.3);
   assert.equal(ouverte(), true, 'la chaîne complète n\'ouvre pas la sortie');
+  assert.ok(instances.includes('plaque_charge') && instances.includes('capteur'),
+    'la serre n\'a plus ses deux plaques de natures différentes');
 });
 
 test('le boîtier se ponte avec un simple tournevis, sans informatique', () => {

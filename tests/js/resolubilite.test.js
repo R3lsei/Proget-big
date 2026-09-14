@@ -16,7 +16,8 @@ import {
   MAX_RECEPTACLES, objetsCapables, coupler, verifierSalle, verifierParcours,
   zonesAtteintes,
 } from '../../game/js/gameplay/resolubilite.js';
-import { solPresent } from '../../game/js/rendering/plan.js';
+import { objetsActivant } from '../../game/js/gameplay/mecanismes.js';
+import { solPresent, positionCasier, PROFONDEUR_CASIER } from '../../game/js/rendering/plan.js';
 import { enMetres } from '../../game/js/rendering/kit.js';
 
 const catalogue = (...noms) => noms.map(chercher);
@@ -449,6 +450,86 @@ test('un mécanisme déclaré dans une zone y est vraiment', () => {
       assert.equal(auDela(enMetres(decl.z ?? 0)), true,
         `${chambre.id} : ${nom} est déclaré dans « ${zone} », donc au-delà du `
         + 'gouffre, mais il est posé en deçà — on y accède sans le pont');
+    }
+  }
+});
+
+// ─── Le poids, et les chaînes ───────────────────────────────────────────────
+
+test('les deux plaques de poids demandent des objets DIFFÉRENTS', () => {
+  // Le sujet de la salle 2 : après une salle passée à chercher le plus lourd,
+  // le capteur fragile punit exactement cette habitude. Si un même objet
+  // activait les deux, la leçon n'existerait pas — le joueur poserait deux fois
+  // la même chose et conclurait que la distinction est décorative.
+  for (const chambre of CHAMBRES) {
+    const cat = chambre.objets.map(chercher);
+    const charges = Object.entries(chambre.receptacles ?? {})
+      .filter(([, d]) => d.type === 'plaque_pression')
+      .map(([nom]) => nom);
+    const fragiles = Object.entries(chambre.receptacles ?? {})
+      .filter(([, d]) => d.type === 'capteur_fragile')
+      .map(([nom]) => nom);
+    if (!charges.length || !fragiles.length) continue;
+
+    const pourCharge = new Set(objetsActivant('plaque_pression', cat).map((e) => e.nom));
+    const pourFragile = new Set(objetsActivant('capteur_fragile', cat).map((e) => e.nom));
+    assert.ok(pourCharge.size > 0, `${chambre.id} : rien n'active la plaque de charge`);
+    assert.ok(pourFragile.size > 0, `${chambre.id} : rien n'active le capteur fragile`);
+    for (const nom of pourCharge) {
+      assert.ok(!pourFragile.has(nom),
+        `${chambre.id} : « ${nom} » active les deux plaques`);
+    }
+  }
+});
+
+test('une chaîne est vraiment une chaîne : couper un maillon bloque la salle', () => {
+  // « Une chose active une chose. » La phrase ne veut rien dire tant que le
+  // premier maillon peut être sauté — et il peut l'être dès qu'une seule masse
+  // traîne au sol pendant que l'autre est enfermée au casier.
+  //
+  // On le vérifie par la NÉGATIVE, seule preuve valable : on rend le premier
+  // maillon impossible, et la salle doit devenir infranchissable. Si elle reste
+  // soluble, c'est qu'il existait un chemin de côté — exactement le défaut que
+  // le joueur découvre en le prenant par accident, sans jamais voir l'énigme.
+  for (const chambre of CHAMBRES) {
+    if (!chambre.casiers?.length) continue;
+    const enferme = Object.entries(chambre.dans ?? {})
+      .filter(([, zone]) => chambre.casiers.some((c) => c.id === zone))
+      .map(([nom]) => nom);
+    assert.ok(enferme.length > 0, `${chambre.id} : le casier n'enferme rien`);
+
+    // Salle privée de ce qui ouvre le casier : la clé du premier maillon.
+    const ampute = {
+      ...chambre,
+      receptacles: Object.fromEntries(Object.entries(chambre.receptacles)
+        .filter(([, d]) => d.type !== 'capteur_fragile')),
+    };
+    assert.equal(verifierSalle(ampute, chercher).resoluble, false,
+      `${chambre.id} : franchissable sans ouvrir le casier — la chaîne est contournable`);
+  }
+});
+
+test('ce qu\'un casier enferme est POSÉ dans ce casier', () => {
+  // La faute de la salle 2, sous une autre forme : `dans: { extincteur:
+  // 'casier' }` déclarait l'objet enfermé, et ses coordonnées le posaient au
+  // milieu du sol, à deux mètres de là. Le vérificateur prouvait une chaîne
+  // qu'on pouvait sauter en se baissant — et il ne pouvait rien y voir,
+  // puisqu'il ne regarde jamais les coordonnées.
+  for (const chambre of CHAMBRES) {
+    for (const decl of chambre.casiers ?? []) {
+      const coffret = positionCasier(chambre, decl);
+      const enfermes = Object.entries(chambre.dans ?? {})
+        .filter(([, zone]) => zone === decl.id)
+        .map(([nom]) => nom);
+      for (const nom of enfermes) {
+        const pose = chambre.poses?.[nom];
+        assert.ok(pose, `${chambre.id} : « ${nom} » est enfermé mais n'est posé nulle part`);
+        const d = Math.hypot(
+          enMetres(pose.x) - coffret.x, enMetres(pose.z) - coffret.z);
+        assert.ok(d <= PROFONDEUR_CASIER + 0.35,
+          `${chambre.id} : « ${nom} » est déclaré dans « ${decl.id} » mais posé `
+          + `à ${d.toFixed(2)} m du coffret — la chaîne se saute en se baissant`);
+      }
     }
   }
 });

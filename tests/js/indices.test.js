@@ -27,7 +27,7 @@ test('l\'indice AVANCE quand le joueur avance', () => {
   const serre = CHAMBRES[1];
   const debut = indiceDe(serre, new Set());
   const apresPont = indiceDe(serre, new Set(['pont', 'boitier']));
-  const apresTout = indiceDe(serre, new Set(['pont', 'boitier', 'plaque_gauche', 'plaque_droite']));
+  const apresTout = indiceDe(serre, new Set(['pont', 'boitier', 'plaque_charge', 'capteur']));
   assert.notEqual(debut, apresPont, 'l\'indice ne bouge pas une fois le pont sorti');
   assert.notEqual(apresPont, apresTout, 'l\'indice ne bouge pas une fois les plaques tenues');
 });
@@ -36,11 +36,14 @@ test('l\'indice ne revient jamais en arrière', () => {
   // Ajouter un fait ne doit jamais ramener à une étape antérieure : le joueur
   // en conclurait qu'il a défait quelque chose.
   const halle = CHAMBRES[2];
+  // La chaîne complète, maillon par maillon : déverrouiller, ouvrir le casier,
+  // lester la plaque, embarquer.
   const suite = [
     new Set(),
     new Set(['boitier_levage']),
-    new Set(['boitier_levage', 'plaque_rappel']),
-    new Set(['boitier_levage', 'plaque_rappel', 'monte_charge']),
+    new Set(['boitier_levage', 'capteur_casier']),
+    new Set(['boitier_levage', 'capteur_casier', 'plaque_rappel']),
+    new Set(['boitier_levage', 'capteur_casier', 'plaque_rappel', 'monte_charge']),
   ];
   const vus = new Set();
   for (const faits of suite) {

@@ -7,7 +7,7 @@
 export const LOISIRS = {
   'ballon':            { a: 'un',  p: ['souple', 'creux', 'leger', 'tenable_une_main'] },
   'balle de tennis':   { a: 'une', p: ['souple', 'leger', 'appetissant_animal', 'tenable_une_main'] },
-  'balle de golf':     { a: 'une', p: ['rigide', 'lourd', 'leger', 'tenable_une_main'] },
+  'balle de golf':     { a: 'une', p: ['rigide', 'leger', 'tenable_une_main'] },
   'frisbee':           { a: 'un',  p: ['plat', 'rigide', 'souple', 'leger', 'tenable_une_main'] },
   'raquette':          { a: 'une', p: ['plat', 'rigide', 'allonge', 'tenable_une_main'] },
   'batte de baseball': { a: 'une', p: ['rigide', 'allonge', 'lourd', 'inflammable'] },
