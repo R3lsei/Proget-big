@@ -28,7 +28,8 @@
 //   zones        zone → condition d'accès ; « depart » est toujours atteignable
 //   dans         objet | mécanisme → zone où il se trouve (défaut : « depart »)
 //   sortie       condition sur les instances (grammaire de utils/conditions)
-//   epreuves     [{ id, affordance }] outils nécessaires
+//   (plus d'`epreuves` : voir la note de la salle de réveil — elles n'étaient
+//    lues que par le vérificateur et n'existaient nulle part dans le jeu)
 //   porte        { mur, ouverture }
 //   verriere     mur remplacé par une verrière en arc ('nord'|'est'|'sud'|'ouest')
 //   decor        éléments non bloquants : jardinières, lierre
@@ -79,7 +80,20 @@ const REVEIL = {
       + 'E : prendre ou poser.',
   },
   sortie: 'plaque',
-  epreuves: [{ id: 'liens', affordance: 'couper' }],
+  // ─── Plus d'épreuves fantômes ─────────────────────────────────────────────
+  //
+  // Cette salle déclarait `epreuves: [{ id: 'liens', affordance: 'couper' }]`,
+  // et deux autres faisaient de même. Le vérificateur de résolubilité était le
+  // SEUL programme à les lire : rien ne les bâtissait, rien ne les affichait,
+  // rien n'obligeait jamais le joueur à couper quoi que ce soit. Il fallait
+  // donc qu'un objet tranchant traîne dans la salle pour une épreuve qui
+  // n'existait pas — le couteau de la salle de réveil n'a jamais eu d'autre
+  // raison d'être.
+  //
+  // C'est le pire genre de déclaration : elle contraint la conception sans rien
+  // produire, et elle ment sur ce que la salle demande. Ou bien on bâtit ces
+  // obstacles pour de vrai — des sangles à trancher, une trappe à forcer — ou
+  // bien on les retire. Les écrire sans les bâtir était le seul choix à exclure.
   porte: { mur: 'nord', ouverture: 2 },
   // Plus de jardinière : ce bac procédural était le dernier reste de l'époque
   // où le décor était fabriqué par formule, et il jurait franchement à côté du
@@ -192,7 +206,6 @@ const SERRE = {
   // La sortie exige les deux plaques ET la passerelle : sans elle, les plaques
   // sont hors d'atteinte de l'autre côté du gouffre.
   sortie: { toutes: ['plaque_gauche', 'plaque_droite', 'pont'] },
-  epreuves: [{ id: 'trappe', affordance: 'faire_levier' }],
   porte: { mur: 'nord', ouverture: 2 },
   // Plus de lierre procédural : ses tiges filiformes juraient à côté des vrais
   // modèles, et l'une d'elles se retrouvait derrière la verrière en arc. La
@@ -291,6 +304,20 @@ const HALLE = {
       // touche pour courir, et un puzzle qui en exigerait une exclurait le
       // joueur qui joue posément. Assez vif pour qu'on sente la machine.
       vitesse: 0.47,
+      // ─── Deux secondes d'avertissement, et ce n'est pas du confort ────────
+      //
+      // La conception annonçait « course douce, aucun réflexe exigé ». Les
+      // chiffres disaient autre chose : la plaque est à 3,94 m, le joueur
+      // marche à 4,2 m/s, la passerelle monte à 0,47 m/s et un saut culmine à
+      // 1,14 m. La fenêtre pour embarquer se refermait donc au bout de DEUX
+      // secondes, avec une demi-seconde de marge. C'était un puzzle d'adresse
+      // dans un jeu sans touche pour courir — exactement ce qu'on voulait
+      // éviter, et je ne l'avais pas mesuré avant de l'écrire.
+      //
+      // Le délai double la fenêtre sans ralentir la salle d'une seconde. Et il
+      // est plus juste : toute machine de levage réelle s'annonce avant de
+      // partir. Le gyrophare n'illustre pas le délai, il EST l'information.
+      delai: 2,
       // Déverrouillé par l'une OU l'autre des deux voies, ET rappelé par la
       // plaque. La grammaire des conditions est récursive, donc cela s'écrit en
       // une ligne — et le vérificateur explore les deux branches tout seul.
@@ -324,7 +351,6 @@ const HALLE = {
   zones: { mezzanine: 'monte_charge' },
   dans: {},
   sortie: 'monte_charge',
-  epreuves: [{ id: 'grille', affordance: 'faire_levier' }],
   // La porte est SUR la mezzanine. `aFranchi` teste désormais la hauteur :
   // sans cela, passer dessous au rez-de-chaussée aurait terminé la salle.
   porte: { mur: 'nord', ouverture: 2, y: 2.8 },

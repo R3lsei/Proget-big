@@ -17,8 +17,21 @@
           margin: -4px 0 0 -4px; border: 1px solid rgba(255,255,255,.75);
           border-radius: 50%; pointer-events: none; }
   #etat { position: fixed; top: 1.2rem; right: 1.2rem; background: rgba(12,16,18,.78);
-          padding: .7rem 1rem; border-radius: .4rem; font-variant-numeric: tabular-nums; }
+          padding: .7rem 1rem; border-radius: .4rem; font-variant-numeric: tabular-nums;
+          max-width: 22rem; }
   .ouverte { color: #45d19a; } .fermee { color: #ff7a5c; }
+  /* L'aide. Repliée par défaut, et c'est tout le principe : une aide qui se
+     propose d'elle-même retire au joueur la partie qu'il était en train de
+     gagner. Elle est POINTABLE alors que le reste du panneau ne l'est pas —
+     sinon le curseur du jeu la traverserait sans jamais pouvoir la cliquer. */
+  #indice { margin-top: .55rem; border-top: 1px solid rgba(255,255,255,.14);
+            padding-top: .5rem; pointer-events: auto; cursor: pointer; }
+  #indice-titre { color: #d8a33a; letter-spacing: .04em; user-select: none; }
+  #indice-titre::before { content: '▸ '; }
+  #indice.ouvert #indice-titre::before { content: '▾ '; }
+  #indice-texte { display: none; margin-top: .45rem; line-height: 1.45;
+                  color: #dfe6e8; font-size: .92em; }
+  #indice.ouvert #indice-texte { display: block; }
   #scanner { position: fixed; right: 1.2rem; bottom: 1.2rem; width: 320px;
              background: rgba(12,16,18,.9); border-radius: .5rem; padding: .8rem;
              border-left: 3px solid #45d19a; display: none; }
@@ -170,6 +183,7 @@ setTimeout(function () {
 </script>
 <script type="module">
 import { demarrer } from './js/app/partie.js';
+import { indiceDe } from './js/gameplay/indices.js';
 
 const canvas = document.getElementById('vue');
 canvas.width = innerWidth; canvas.height = innerHeight;
@@ -194,6 +208,29 @@ document.getElementById('chargement').classList.add('parti');
 
 const hud = document.getElementById('hud');
 const etat = document.getElementById('etat');
+
+// ─── Aide contextuelle ──────────────────────────────────────────────────────
+//
+// Le joueur a dû demander comment finir deux salles. Il n'existait aucun
+// recours : le panneau mural dit la RÈGLE, jamais la piste. Ce repli comble
+// l'échelon manquant — il nomme la prochaine question, jamais sa réponse, et il
+// suit la progression au lieu de répéter la même phrase.
+const ligneEtat = document.createElement('div');
+const indice = document.createElement('div');
+indice.id = 'indice';
+indice.innerHTML = '<div id="indice-titre">Indice</div><div id="indice-texte"></div>';
+etat.replaceChildren(ligneEtat, indice);
+const indiceTexte = indice.querySelector('#indice-texte');
+
+indice.addEventListener('mousedown', (e) => {
+  // On arrête l'événement ici : il remonterait au document, où il passerait la
+  // cinématique, puis au canevas, qui reprendrait la souris — et le joueur se
+  // retrouverait en vue subjective sans avoir lu une ligne.
+  e.stopPropagation();
+  e.preventDefault();
+  indice.classList.toggle('ouvert');
+  indiceTexte.textContent = indiceDe(partie.chambre, partie.faits ?? new Set());
+});
 
 // ─── Cinématique ────────────────────────────────────────────────────────────
 //
@@ -273,12 +310,25 @@ addEventListener('keydown', (e) => {
 });
 
 setInterval(() => {
-  hud.textContent = partie.dernierMessage
+  // La note de service passe AVANT le message courant : c'est de
+  // l'information sur le monde, pas un accusé de réception d'action. Un joueur
+  // penché sur un terminal veut lire l'étiquette, pas « Rien à portée ».
+  hud.textContent = partie.note
+    || partie.dernierMessage
     || (partie.vise ? `E — prendre ${partie.vise}` : 'Cliquez pour capturer la souris.');
-  etat.innerHTML = `${partie.chambre.titre}<br>`
+  // On ne réécrit QUE la ligne d'état. Reconstruire tout le panneau à chaque
+  // rafraîchissement rejetterait l'aide dépliée huit fois par seconde, et le
+  // joueur n'aurait jamais le temps de la lire — un défaut qui se lit comme un
+  // clic qui ne marche pas.
+  ligneEtat.innerHTML = `${partie.chambre.titre}<br>`
     + `mécanismes actifs : ${partie.actifs.size} / ${partie.bati.receptacles.size}<br>`
     + `<span class="${partie.ouverte ? 'ouverte' : 'fermee'}">`
     + `porte ${partie.ouverte ? 'ouverte' : 'fermée'}</span>`;
+  if (indice.classList.contains('ouvert')) {
+    // Rafraîchi tant qu'il est ouvert : l'aide doit suivre la progression même
+    // si le joueur la laisse dépliée pendant qu'il résout l'étape.
+    indiceTexte.textContent = indiceDe(partie.chambre, partie.faits ?? new Set());
+  }
 }, 120);
 
 addEventListener('resize', () => {

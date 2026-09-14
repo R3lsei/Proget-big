@@ -1318,9 +1318,35 @@ export function elevateur({
   }
   groupe.add(tablier);
 
+  // ─── Gyrophare ───────────────────────────────────────────────────────────
+  //
+  // Il n'illustre pas le délai de départ : il EST l'information. Une machine de
+  // levage qui s'élance sans prévenir demande au joueur de deviner l'instant ;
+  // la même machine qui s'annonce deux secondes à l'avance lui demande
+  // seulement d'être prêt. C'est la différence entre un puzzle d'adresse et un
+  // puzzle de décision, et ce jeu n'a pas de touche pour courir.
+  const lampe = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 10, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xffb24a, emissive: 0xff8a1e, emissiveIntensity: 0, roughness: 0.4,
+    }));
+  lampe.position.set(0, course + 0.42, 0);
+  groupe.add(lampe);
+
   /** Place le tablier à une hauteur donnée, en mètres. */
   groupe.userData.placer = (hauteur) => { tablier.position.y = hauteur; };
+
+  /**
+   * Allume ou éteint le gyrophare. `temps` fait battre la lumière : une lampe
+   * fixe se lit comme un voyant d'état, une lampe qui bat comme un ordre.
+   */
+  groupe.userData.gyrophare = (actif, temps = 0) => {
+    lampe.material.emissiveIntensity = actif
+      ? 2.4 + Math.sin(temps * 9) * 1.6
+      : 0;
+  };
   groupe.userData.placer(0);
+  groupe.userData.gyrophare(false);
   return groupe;
 }
 

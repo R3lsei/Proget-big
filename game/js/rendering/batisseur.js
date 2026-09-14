@@ -28,6 +28,7 @@ import {
 } from './kit.js';
 import { boiteDePlateforme } from '../physics/plateforme.js';
 import { mettreEnPage, placerConsigne } from './consigne.js';
+import { formeDe, encombrement, TEINTES } from './formes.js';
 import {
   ORIENTATIONS, dallesDe, departDe, seuilDe, aFranchi, solPresent, solPorte, FLECHE_VERRIERE,
 } from './plan.js';
@@ -234,10 +235,6 @@ export function batir(chambre) {
     pont.updateMatrixWorld(true);
     passerelles.set(decl.id, {
       condition: decl.condition,
-      // La CONSIGNE physique n'est pas la condition du fait : une passerelle
-      // élévatrice a trois états, pas deux. Voir la déclaration de la chambre.
-      deverrouillage: decl.deverrouillage ?? decl.condition,
-      rappel: decl.rappel ?? null,
       groupe: pont,
       deployer: pont.userData.deployer,
       // Le collider n'est pas ajouté à la liste : il n'existe que déployé, et
@@ -298,6 +295,13 @@ export function batir(chambre) {
       // élévatrice a trois états, pas deux. Voir la déclaration de la chambre.
       deverrouillage: decl.deverrouillage ?? decl.condition,
       rappel: decl.rappel ?? null,
+      delai: decl.delai ?? 0,
+      // Compte à rebours en cours. Remis à zéro dès que la consigne change :
+      // reprendre l'objet sur la plaque doit annuler le départ, sinon la
+      // passerelle s'élancerait après coup vers une consigne qui n'existe plus.
+      attente: 0,
+      consignePrecedente: null,
+      gyrophare: cage.userData.gyrophare,
       // Il démarre EN HAUT. C'est la mise en scène de la salle : la sortie est
       // visible et inaccessible dès la première seconde, ce qui pose la
       // question avant que le joueur ait fait un pas.
@@ -368,7 +372,6 @@ export const GABARIT_OBJET = Object.freeze({ rayon: 0.16, hauteur: 0.32 });
  */
 function poserObjets(chambre, groupe) {
   const objets = new Map();
-  const m = materiaux();
 
   for (const nom of chambre.objets ?? []) {
     const pose = chambre.poses?.[nom];
@@ -376,13 +379,8 @@ function poserObjets(chambre, groupe) {
     const entree = chercher(nom);
     if (!entree) continue;
 
-    const lourd = entree.proprietes.includes('lourd');
-    const taille = lourd ? 0.32 : 0.24;
-    const maillage = new THREE.Mesh(
-      new THREE.BoxGeometry(taille, taille, taille),
-      lourd ? m.structure : m.panneau_use);
-    maillage.castShadow = true;
-    maillage.receiveShadow = true;
+    const maillage = construireForme(nom, entree.proprietes);
+    const { largeur, hauteur, profondeur } = encombrement(formeDe(nom, entree.proprietes));
     maillage.name = `objet_${nom}`;
 
     const corps = {
@@ -396,13 +394,88 @@ function poserObjets(chambre, groupe) {
       // insoluble — et le vérificateur, qui raisonne sur l'état initial, ne
       // pourrait rien y voir.
       origine: { x: enMetres(pose.x), y: 0, z: enMetres(pose.z) },
-      gabarit: { rayon: taille / 2, hauteur: taille },
+      // Gabarit DÉRIVÉ de la silhouette réellement posée. Un rayon écrit à la
+      // main décrirait une forme que l'objet n'a pas : on le verrait fin et il
+      // se cognerait large, ou l'inverse. Le rayon prend la plus grande des deux
+      // emprises au sol, pour qu'un tournevis couché ne traverse pas les murs
+      // par sa longueur.
+      gabarit: {
+        rayon: Math.max(largeur, profondeur) / 2,
+        hauteur: Math.max(hauteur, 0.06),
+      },
     };
-    maillage.position.set(corps.x, taille / 2, corps.z);
+    maillage.position.set(corps.x, 0, corps.z);
     groupe.add(maillage);
     objets.set(nom, corps);
   }
   return objets;
+}
+
+/**
+ * Assemble la silhouette d'un objet en maillages.
+ *
+ * L'origine du groupe est AU SOL, pas au centre : c'est ainsi que les
+ * silhouettes sont écrites, et c'est ce qui permet de poser un objet sans
+ * calculer son demi-hauteur à chaque fois.
+ */
+function construireForme(nom, proprietes) {
+  const groupe = new THREE.Group();
+  const matieres = matieresObjets();
+
+  for (const piece of formeDe(nom, proprietes)) {
+    const [tx, ty, tz] = piece.taille;
+    let geometrie;
+    if (piece.forme === 'cylindre') {
+      geometrie = new THREE.CylinderGeometry(tx, tx, ty, 10);
+    } else if (piece.forme === 'cone') {
+      // Un pot de fleurs est un tronc de cône, pas une pointe : le haut est plus
+      // large que le bas, et c'est cette évasement qui le rend reconnaissable.
+      geometrie = new THREE.CylinderGeometry(tx, tx * (piece.tronque ?? 0.7), ty, 12);
+    } else if (piece.forme === 'sphere') {
+      geometrie = new THREE.SphereGeometry(0.5, 10, 8);
+      geometrie.scale(tx, ty, tz);
+    } else {
+      geometrie = new THREE.BoxGeometry(tx, ty, tz);
+    }
+
+    const maillage = new THREE.Mesh(geometrie, matieres[piece.teinte] ?? matieres.plastique);
+    maillage.position.set(...piece.position);
+    // `couche` met la pièce à plat : une tige verticale se lit comme un piquet
+    // planté, une tige couchée comme un outil posé.
+    if (piece.couche) maillage.rotation.z = Math.PI / 2;
+    if (piece.incline) maillage.rotation.z = piece.incline;
+    maillage.castShadow = true;
+    maillage.receiveShadow = true;
+    groupe.add(maillage);
+  }
+  return groupe;
+}
+
+/**
+ * Matières des objets ramassables, créées une fois et partagées.
+ *
+ * À PART de la palette du kit, et c'est un choix, pas un oubli. Le kit décrit
+ * l'architecture : quinze matières, plafond tenu, chaque ajout doit en déloger
+ * une autre — une direction artistique se dilue par accumulation. Les objets
+ * ramassables ont l'exigence exactement inverse : ils doivent se distinguer les
+ * uns des autres au premier coup d'œil. Les mélanger appauvrirait les deux.
+ */
+let matieresObjetsCache = null;
+function matieresObjets() {
+  if (matieresObjetsCache) return matieresObjetsCache;
+  const rugosite = {
+    metal: 0.35, metal_sombre: 0.4, verre: 0.1, securite: 0.5,
+    plastique: 0.6, papier: 0.9, tissu: 0.95, vegetal: 0.85,
+  };
+  const metalness = { metal: 0.8, metal_sombre: 0.7, securite: 0.2 };
+  matieresObjetsCache = Object.fromEntries(
+    Object.entries(TEINTES).map(([nom, couleur]) => [nom, new THREE.MeshStandardMaterial({
+      color: couleur,
+      roughness: rugosite[nom] ?? 0.8,
+      metalness: metalness[nom] ?? 0.05,
+      envMapIntensity: 0.7,
+    })]));
+  return matieresObjetsCache;
 }
 
 /** Boîte englobante d'un objet transportable, à sa position courante. */

@@ -149,8 +149,12 @@ export function majObjets(joueur, objets, obstacles, dt) {
       appliquerGravite(corps, dt, obstacles, corps.gabarit, GRAVITE);
     }
     if (corps.maillage) {
-      corps.maillage.position.set(
-        corps.x, corps.y + corps.gabarit.hauteur / 2, corps.z);
+      // L'ORIGINE d'une silhouette est au sol, pas en son centre : c'est ainsi
+      // que les formes sont écrites dans `formes.js`, et c'est ce qui permet de
+      // poser un objet sans recalculer sa demi-hauteur. Ajouter un demi-gabarit
+      // ici le ferait léviter d'autant — d'un centimètre pour une éponge, de
+      // quinze pour un extincteur.
+      corps.maillage.position.set(corps.x, corps.y, corps.z);
     }
   }
 }

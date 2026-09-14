@@ -43,6 +43,9 @@ import {
 import { GABARIT as GABARIT_JOUEUR } from './joueur.js';
 import { PORTEE_SAISIE } from '../physics/portage.js';
 
+/** Distance à laquelle on peut lire l'étiquette d'un terminal, en mètres. */
+const PORTEE_LECTURE = 2.6;
+
 /** Vitesse d'ouverture de la porte, en fraction par seconde. */
 const VITESSE_PORTE = 1.4;
 
@@ -561,6 +564,21 @@ export function demarrer(canvas, indexChambre = 0) {
       const descend = circuitOuvert(lift.deverrouillage, faits)
         && !(lift.rappel && circuitOuvert(lift.rappel, faits));
       const consigne = descend ? lift.bas : lift.haut;
+
+      // Le délai d'avertissement. Il court à chaque CHANGEMENT de consigne, et
+      // il est annulé si la consigne change de nouveau — reprendre l'objet sur
+      // la plaque doit arrêter le départ, pas le retarder.
+      if (consigne !== lift.consignePrecedente) {
+        lift.consignePrecedente = consigne;
+        lift.attente = Math.abs(consigne - lift.hauteur) > 1e-4 ? lift.delai : 0;
+      }
+      if (lift.attente > 0) {
+        lift.attente = Math.max(0, lift.attente - dt);
+        lift.gyrophare?.(true, etat.secondes ?? 0);
+        continue;
+      }
+      lift.gyrophare?.(Math.abs(lift.hauteur - consigne) > 1e-4, etat.secondes ?? 0);
+
       const { hauteur } = avancerPlateforme(
         lift.forme, lift.hauteur, consigne, lift.vitesse, dt,
         [{ corps: joueur, gabarit: GABARIT_JOUEUR },
@@ -666,6 +684,24 @@ export function demarrer(canvas, indexChambre = 0) {
     camera.position.set(joueur.x, joueur.y + HAUTEUR_YEUX, joueur.z);
     camera.rotation.set(joueur.pitch, joueur.yaw, 0, 'YXZ');
     etat.vise = objetVise(joueur, objets, PORTEE_SAISIE)?.nom ?? null;
+
+    // ─── Notes de service ────────────────────────────────────────────────────
+    //
+    // Elles étaient écrites dans les chambres depuis le début et RIEN ne les
+    // affichait : j'avais posé le champ sans jamais brancher sa lecture. Une
+    // donnée que personne ne lit est pire qu'une donnée absente — on la croit
+    // livrée. Elles se lisent en s'approchant d'un terminal, sans rien tenir :
+    // c'est la voie diégétique annoncée, celle qui récompense la curiosité là
+    // où l'aide du panneau, elle, se demande.
+    etat.note = null;
+    for (const [instance, terminal] of bati.terminaux) {
+      const note = chambre.notes?.[instance];
+      if (!note) continue;
+      const b = terminal.boite;
+      const d = Math.hypot(
+        joueur.x - (b.minX + b.maxX) / 2, joueur.z - (b.minZ + b.maxZ) / 2);
+      if (d < PORTEE_LECTURE) { etat.note = note; break; }
+    }
   }
   etat.pas = pas;
 
@@ -728,6 +764,11 @@ export function demarrer(canvas, indexChambre = 0) {
     }
     bati.eclairage.matiere.color.copy(COULEUR_SPOT).multiplyScalar(facteur);
     etat.eclairage = facteur;
+    // Horloge d'ambiance, partagée avec les mécanismes qui battent — le
+    // gyrophare de l'élévateur en particulier. Une seconde source de temps le
+    // ferait battre à un rythme différent des lumières, et deux clignotements
+    // désaccordés se lisent comme un défaut d'affichage.
+    etat.secondes = secondes;
     image.composeur.render();
     requestAnimationFrame(boucle);
   }
