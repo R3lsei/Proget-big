@@ -14,3 +14,6 @@ tools/spike-detection/lib/
 # conservées dans l'historique : chacune pèse quelques mégaoctets de binaire
 # que git garde pour toujours, et aucune ne décrit le jeu mieux que le jeu.
 capture-*.png
+
+# Archive de test envoyée au joueur, reconstruite à chaque fois.
+NOVA-7.zip
