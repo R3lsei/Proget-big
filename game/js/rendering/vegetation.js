@@ -406,42 +406,100 @@ const chargesMeubles = new Map();
 export function poserMobilier(ameublement, meubles) {
   const groupe = new THREE.Group();
   groupe.name = 'mobilier';
+
+  // ─── Un meuble posé quarante fois coûtait quarante appels de dessin ───────
+  //
+  // Le semis regroupe ses plantes par espèce depuis toujours, et le commentaire
+  // de `planterSemis` dit exactement pourquoi : « cinquante plantes de six
+  // espèces coûtent six appels, pas cinquante ». Le mobilier, lui, clonait
+  // chaque exemplaire — quatre-vingt-treize maillages dans la halle de
+  // maintenance, redessinés une seconde fois par la passe d'ombre, soit plus de
+  // la moitié des appels de toute la salle.
+  //
+  // La leçon était écrite à vingt lignes d'ici, dans ce même fichier, et elle
+  // n'avait pas traversé la fonction d'à côté. Même remède : un lot par modèle,
+  // et la pose de chaque exemplaire passe dans sa matrice d'instance.
+  const parMeuble = new Map();
   for (const pose of ameublement) {
-    const modele = meubles.get(pose.meuble);
-    if (!modele) continue;
-    const piece = modele.racine.clone(true);
-    piece.scale.setScalar(modele.facteur);
-    // ─── L'ORDRE des rotations, et pourquoi il décidait de tout ─────────────
-    //
-    // Un marquage mural est modelé À PLAT. Il faut donc le redresser (X) puis
-    // l'orienter vers son mur (Y). Le code posait `rotation.y` puis
-    // `rotation.x`, et l'ordre d'Euler par défaut (XYZ) compose R = Rx·Ry :
-    // le redressement s'appliquait EN DERNIER, dans le repère du monde. Quel
-    // que soit le mur, la normale finissait donc sur le même axe, et tous les
-    // panneaux regardaient le nord — de face sur un mur, de tranche sur les
-    // autres, où ils se lisaient comme des objets flottants.
-    //
-    // En 'YXZ', la composition devient R = Ry·Rx : on redresse dans le repère
-    // local, puis on tourne le tout. C'est l'ordre qu'il fallait, et il ne se
-    // devine pas à l'écran — un panneau mal orienté ressemble à un panneau mal
-    // POSÉ, et on va corriger sa position pendant des heures.
-    piece.rotation.set(pose.debout ? -Math.PI / 2 : 0, pose.rotation, 0, 'YXZ');
-    // Le décalage de recentrage subit la rotation comme le reste du modèle.
-    const decalage = new THREE.Vector3(
-      modele.centreX * modele.facteur, 0, modele.centreZ * modele.facteur)
-      .applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.rotation);
-    piece.position.set(
-      pose.x + decalage.x,
-      pose.y + modele.poserSurZero * modele.facteur,
-      pose.z + decalage.z);
-    piece.traverse((noeud) => {
+    if (!meubles.has(pose.meuble)) continue;
+    if (!parMeuble.has(pose.meuble)) parMeuble.set(pose.meuble, []);
+    parMeuble.get(pose.meuble).push(pose);
+  }
+
+  for (const [nom, poses] of parMeuble) {
+    const modele = meubles.get(nom);
+    const placements = poses.map((pose) => matricePose(pose, modele));
+
+    // Le modèle a sa propre hiérarchie. On ramène chaque maillage dans le
+    // repère de sa racine : c'est ce décalage interne, composé avec la pose,
+    // qui donne la matrice de l'instance.
+    modele.racine.updateMatrixWorld(true);
+    const versRacine = new THREE.Matrix4().copy(modele.racine.matrixWorld).invert();
+
+    modele.racine.traverse((noeud) => {
       if (!noeud.isMesh) return;
-      noeud.castShadow = true;
-      noeud.receiveShadow = true;
+      // Un maillage à plusieurs matériaux ne s'instancie pas : three.js ne
+      // sait dessiner qu'un matériau par lot. On le clone alors comme avant,
+      // plutôt que de le perdre en silence.
+      if (Array.isArray(noeud.material)) {
+        for (const placement of placements) {
+          const copie = noeud.clone();
+          copie.applyMatrix4(new THREE.Matrix4()
+            .multiplyMatrices(placement, new THREE.Matrix4()
+              .multiplyMatrices(versRacine, noeud.matrixWorld)));
+          copie.castShadow = true;
+          copie.receiveShadow = true;
+          groupe.add(copie);
+        }
+        return;
+      }
+      const interne = new THREE.Matrix4()
+        .multiplyMatrices(versRacine, noeud.matrixWorld);
+      const lot = new THREE.InstancedMesh(
+        noeud.geometry, noeud.material, placements.length);
+      lot.name = `lot_${nom}`;
+      placements.forEach((placement, i) => {
+        lot.setMatrixAt(i, new THREE.Matrix4()
+          .multiplyMatrices(placement, interne));
+      });
+      lot.instanceMatrix.needsUpdate = true;
+      lot.castShadow = true;
+      lot.receiveShadow = true;
+      groupe.add(lot);
     });
-    groupe.add(piece);
   }
   return groupe;
+}
+
+/** La matrice monde d'un exemplaire : échelle du modèle, orientation, place. */
+function matricePose(pose, modele) {
+  const piece = new THREE.Object3D();
+  piece.scale.setScalar(modele.facteur);
+  // ─── L'ORDRE des rotations, et pourquoi il décidait de tout ─────────────
+  //
+  // Un marquage mural est modelé À PLAT. Il faut donc le redresser (X) puis
+  // l'orienter vers son mur (Y). Le code posait `rotation.y` puis
+  // `rotation.x`, et l'ordre d'Euler par défaut (XYZ) compose R = Rx·Ry :
+  // le redressement s'appliquait EN DERNIER, dans le repère du monde. Quel
+  // que soit le mur, la normale finissait donc sur le même axe, et tous les
+  // panneaux regardaient le nord — de face sur un mur, de tranche sur les
+  // autres, où ils se lisaient comme des objets flottants.
+  //
+  // En 'YXZ', la composition devient R = Ry·Rx : on redresse dans le repère
+  // local, puis on tourne le tout. C'est l'ordre qu'il fallait, et il ne se
+  // devine pas à l'écran — un panneau mal orienté ressemble à un panneau mal
+  // POSÉ, et on va corriger sa position pendant des heures.
+  piece.rotation.set(pose.debout ? -Math.PI / 2 : 0, pose.rotation, 0, 'YXZ');
+  // Le décalage de recentrage subit la rotation comme le reste du modèle.
+  const decalage = new THREE.Vector3(
+    modele.centreX * modele.facteur, 0, modele.centreZ * modele.facteur)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.rotation);
+  piece.position.set(
+    pose.x + decalage.x,
+    pose.y + modele.poserSurZero * modele.facteur,
+    pose.z + decalage.z);
+  piece.updateMatrix();
+  return piece.matrix.clone();
 }
 
 /**
