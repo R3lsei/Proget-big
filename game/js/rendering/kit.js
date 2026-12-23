@@ -1855,3 +1855,88 @@ export function obstacle({
   groupe.userData.ceder(0);
   return groupe;
 }
+
+/**
+ * Mobilier d'îlot fabriqué à la main, pour ce que le catalogue n'a pas.
+ *
+ * ─── Pourquoi fabriquer plutôt que réutiliser ──────────────────────────────
+ *
+ * Les dix-neuf modèles de `mobilier.js` sont des pièces de LOCAL TECHNIQUE :
+ * caisses, fûts, consoles, colonnes de conduits. Elles meublent très bien un
+ * atelier, et elles ne diront jamais « réfectoire ». Or une salle qui porte un
+ * nom que sa géométrie ne tient pas est précisément ce que le joueur lit comme
+ * un décor posé au hasard — le panneau promet un lieu, la pièce en montre un
+ * autre.
+ *
+ * Une table, c'est un plateau et quatre pieds. Il n'y a aucune raison d'aller
+ * chercher un GLB, de le télécharger et de le décoder pour six boîtes : ça
+ * coûterait plus cher à charger qu'à dessiner, et ça ne serait pas plus beau.
+ *
+ * Ces pièces entrent dans la MÊME table de modèles que les GLB — `{ racine,
+ * facteur }` — donc le poseur de mobilier n'a rien à apprendre, et les îlots
+ * déclarés marchent avec les unes comme avec les autres.
+ */
+export function pieceFabriquee(nom) {
+  const m = materiaux();
+  const g = new THREE.Group();
+  g.name = `ilot_${nom}`;
+  const bloc = (l, h, p, x, y, z, mat) => {
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(l, h, p), mat);
+    piece.position.set(x, y, z);
+    piece.castShadow = true;
+    piece.receiveShadow = true;
+    g.add(piece);
+    return piece;
+  };
+
+  if (nom === 'table') {
+    // 1,80 × 0,78 × 0,74 : les dimensions d'une table de cantine, parce que
+    // c'est à ça qu'on la reconnaît. Une table trop petite se lit comme un
+    // établi, trop grande comme un comptoir.
+    bloc(1.8, 0.055, 0.78, 0, 0.715, 0, m.ossature);
+    // Une ceinture sous le plateau : sans elle, quatre pieds et une planche
+    // donnent un tréteau, pas un meuble.
+    bloc(1.68, 0.07, 0.1, 0, 0.655, 0.3, m.structure);
+    bloc(1.68, 0.07, 0.1, 0, 0.655, -0.3, m.structure);
+    for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+      bloc(0.06, 0.69, 0.06, sx * 0.8, 0.345, sz * 0.33, m.structure);
+    }
+    return g;
+  }
+
+  if (nom === 'banc') {
+    bloc(1.6, 0.05, 0.3, 0, 0.455, 0, m.ossature);
+    for (const sx of [-1, 1]) {
+      bloc(0.05, 0.43, 0.26, sx * 0.68, 0.215, 0, m.structure);
+    }
+    return g;
+  }
+
+  if (nom === 'paillasse') {
+    // Paillasse de laboratoire : plan de travail plein, piètement fermé, une
+    // joue de rangement. Plus haute qu'une table (0,90) — c'est un meuble où
+    // l'on travaille DEBOUT, et cette différence de hauteur suffit à ce qu'on
+    // ne la confonde pas avec une table de réfectoire à deux salles d'écart.
+    bloc(1.9, 0.07, 0.72, 0, 0.885, 0, m.ossature);
+    bloc(1.78, 0.78, 0.62, 0, 0.46, -0.03, m.structure);
+    bloc(0.86, 0.6, 0.58, -0.45, 0.46, 0.01, m.panneau_use ?? m.structure);
+    // Une potence et sa tablette : la silhouette qui dit « laboratoire ».
+    bloc(0.05, 0.62, 0.05, 0.8, 1.23, -0.3, m.structure);
+    bloc(0.52, 0.035, 0.3, 0.6, 1.5, -0.3, m.ossature);
+    return g;
+  }
+
+  if (nom === 'banque_optique') {
+    // Banc optique : un rail lourd sur deux socles, et deux montants. C'est
+    // l'objet qui dit « poste optique » sans une ligne de texte.
+    bloc(2.2, 0.09, 0.26, 0, 0.845, 0, m.structure);
+    for (const sx of [-1, 1]) bloc(0.34, 0.8, 0.5, sx * 0.9, 0.4, 0, m.ossature);
+    for (const [sx, h] of [[-0.45, 0.52], [0.5, 0.38]]) {
+      bloc(0.07, h, 0.07, sx, 0.89 + h / 2, 0, m.structure);
+      bloc(0.2, 0.2, 0.05, sx, 0.89 + h, 0, m.ossature);
+    }
+    return g;
+  }
+
+  return null;
+}

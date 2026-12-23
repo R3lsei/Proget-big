@@ -344,3 +344,50 @@ export function positionEpreuve(chambre, decl) {
     demiLargeur: (decl.largeur ?? 1.6) / 2 + 0.45,
   };
 }
+
+
+/**
+ * Où se pose un îlot, et quelle place il occupe.
+ *
+ * ─── Pourquoi une fonction, et pas trois listes ────────────────────────────
+ *
+ * Même raison que `positionEpreuve` juste au-dessus, et c'est la quatrième
+ * fois que le projet l'apprend : trois modules ont besoin de cette position —
+ * le mobilier qui le dessine, le semis qui doit cesser de faire pousser de
+ * l'herbe à travers une table, et la physique qui doit l'empêcher d'être
+ * traversé. Trois copies à la main, c'est trois occasions d'en oublier une, et
+ * celle qu'on oublie ne se voit jamais tout de suite.
+ *
+ * Les coordonnées déclarées sont en MODULES, comme partout ailleurs dans une
+ * chambre ; ce qui sort est en mètres, comme tout ce que lisent le rendu et la
+ * physique.
+ */
+export function positionIlot(chambre, decl) {
+  // ─── L'encombrement est RECTANGULAIRE, et c'est tout le sujet ─────────────
+  //
+  // Première version : un `rayon` déclaré à la main, et un carré de côté
+  // 1,55 × rayon pour la collision. Une table de 1,80 m sur 0,78 réservait
+  // ainsi un carré de 3,10 m — quatre fois sa surface réelle. Le balayage des
+  // emplacements libres a rendu le verdict sans appel : ZÉRO place pour une
+  // paillasse dans la serre, alors qu'il y a de quoi en poser deux.
+  //
+  // Un meuble n'est pas un disque. Une table est longue et étroite, et c'est
+  // précisément ce qui permet d'en aligner deux dans un couloir où un carré
+  // n'entrerait pas. On déclare donc ses vraies dimensions, et la rotation
+  // les échange quand elle vaut un quart de tour.
+  const [longueur, profondeur] = decl.taille ?? [1.0, 1.0];
+  const quartDeTour = Math.abs(Math.abs(decl.rotation ?? 0) - Math.PI / 2) < 0.2;
+  const demiX = (quartDeTour ? profondeur : longueur) / 2;
+  const demiZ = (quartDeTour ? longueur : profondeur) / 2;
+  return {
+    x: enMetres(decl.x),
+    z: enMetres(decl.z),
+    demiX,
+    demiZ,
+    // Dégagement pour la verdure : l'empreinte plus une main. On ne fait pas
+    // pousser d'herbe SOUS une table, mais on en laisse tout autour.
+    rayon: Math.hypot(demiX, demiZ) + 0.2,
+    hauteur: decl.hauteur ?? 1.0,
+    rotation: decl.rotation ?? 0,
+  };
+}

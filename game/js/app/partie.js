@@ -22,12 +22,15 @@ import {
 } from '../perception/detecteur.js';
 import * as cocossd from '../perception/detecteurs/cocossd.js';
 import { batir, departDe, aFranchi } from '../rendering/batisseur.js';
-import { ambiance, clignotement, COULEUR_SPOT, enMetres } from '../rendering/kit.js';
+import { ambiance, clignotement, COULEUR_SPOT, enMetres, pieceFabriquee } from '../rendering/kit.js';
 import { dehors, soleilDeTempete, cieletSable, PORTEE_VISION } from '../rendering/dehors.js';
 import { creerComposeur, redimensionner } from '../rendering/posttraitement.js';
 import { semer } from '../rendering/semis.js';
 import { chargerEspece, planterSemis, chargerMeuble, poserMobilier } from '../rendering/vegetation.js';
 import { MEUBLES, meubler } from '../rendering/mobilier.js';
+import { positionIlot } from '../rendering/plan.js';
+const PIECES_FABRIQUEES = ['table', 'banc', 'paillasse', 'banque_optique'];
+import { depuisCentre } from '../physics/aabb.js';
 import { SEMABLES } from '../rendering/semis.js';
 import { GLTFLoader } from '../../lib/GLTFLoader.js';
 import { DRACOLoader } from '../../lib/DRACOLoader.js';
@@ -185,8 +188,29 @@ export function demarrer(canvas, indexChambre = 0) {
   // prête, et le décor procédural tient la place en attendant.
   const especes = new Map();
   const meubles = new Map();
+  // Les pièces fabriquées entrent dans la même table que les modèles chargés,
+  // et tout de suite : elles ne dépendent d'aucun téléchargement, donc une
+  // salle meublée d'îlots est complète dès la première image, là où les GLB
+  // arrivent au fil de l'eau.
+  for (const nom of PIECES_FABRIQUEES) {
+    const racine = pieceFabriquee(nom);
+    // ─── Le contrat complet, et pas la moitié ───────────────────────────────
+    //
+    // `poserMobilier` lit cinq champs : `racine`, `facteur`, `centreX`,
+    // `centreZ` et `poserSurZero`. Les trois derniers servent à recentrer un
+    // GLB dont l'origine est quelconque. Une pièce fabriquée est déjà centrée
+    // et posée sur zéro — mais OMETTRE les champs n'est pas la même chose que
+    // les mettre à zéro : `pose.x + undefined` vaut NaN, et un maillage à NaN
+    // ne lève aucune erreur, ne s'affiche nulle part, et se compte quand même
+    // dans la scène. Les sept îlots du réfectoire étaient bien là, bien
+    // nommés, bien construits, et tous à NaN.
+    if (racine) {
+      meubles.set(nom, { racine, facteur: 1, centreX: 0, centreZ: 0, poserSurZero: 0 });
+    }
+  }
   let verdurePosee = null;
   let mobilierPose = null;
+  let ilotsSolides = [];
 
   /** Sème et plante la verdure de la chambre en place. */
   function verdir() {
@@ -210,6 +234,22 @@ export function demarrer(canvas, indexChambre = 0) {
       mobilierPose = poserMobilier(meubler(chambre, { depart, graine }), meubles);
       bati.groupe.add(mobilierPose);
     }
+    // ─── Un îlot ARRÊTE le joueur ────────────────────────────────────────────
+    //
+    // Tout le mobilier du jeu est décoratif : on le traverse. Contre un mur
+    // personne ne s'en aperçoit — on ne marche pas dans les murs. Au MILIEU
+    // d'une pièce, une table qu'on traverse n'est pas du décor, c'est un
+    // défaut, et le joueur le lit comme tel en une seconde.
+    //
+    // Les colliders se recalculent ici, et pas une fois pour toutes : la
+    // chambre change à chaque salle franchie, et une boîte oubliée du niveau
+    // précédent serait un mur invisible — le pire bogue de collision qui soit,
+    // parce qu'il ne se voit nulle part.
+    ilotsSolides = (chambre.ilots ?? []).map((decl) => {
+      const pos = positionIlot(chambre, decl);
+      return depuisCentre(pos.x, pos.hauteur / 2, pos.z,
+        pos.demiX * 2, pos.hauteur, pos.demiZ * 2);
+    });
     // La verdure fait partie de ce que la vitre reflète : on recapte une fois
     // qu'elle est en place, sinon les reflets montreraient une salle vide.
     capterReflets();
@@ -717,7 +757,7 @@ export function demarrer(canvas, indexChambre = 0) {
     // Une passerelle déployée devient un sol ; rentrée, elle n'existe plus.
     // Recomposer la liste à chaque pas coûte peu et évite qu'un pont rentré
     // reste marchable — le pire des deux mondes.
-    const obstacles = [...bati.colliders];
+    const obstacles = [...bati.colliders, ...ilotsSolides];
     for (const [id, pont] of bati.passerelles) {
       if ((pont.progression ?? 0) > 0.98) obstacles.push(pont.collider);
     }

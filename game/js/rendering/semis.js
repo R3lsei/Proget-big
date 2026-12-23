@@ -21,7 +21,7 @@
 //   · varier d'une partie à l'autre                 (une graine, un résultat)
 
 import { MODULE } from './kit.js';
-import { solPorte, positionEpreuve } from './plan.js';
+import { solPorte, positionEpreuve, positionIlot } from './plan.js';
 import { ESPECES } from './vegetation.js';
 
 /**
@@ -111,6 +111,93 @@ const MARGE_MUR = 0.35;
  * que se joue l'énigme.
  */
 const PORTEE_COLONISATION = 1.6;
+
+/**
+ * Plancher de probabilité loin de tout : la part de friche qui s'installe au
+ * milieu d'une pièce, dans les joints, sans rien pour l'expliquer.
+ *
+ * ─── Pourquoi il valait 0,35, et pourquoi c'était faux ──────────────────────
+ *
+ * Le commentaire juste au-dessus dit « rien ne s'installe au MILIEU d'une
+ * pièce », et la ligne qui l'applique acceptait UN TIRAGE SUR TROIS au centre.
+ * Les deux ont vécu côte à côte sans se contredire visiblement, parce que
+ * personne n'avait regardé une salle d'en haut : au ras du sol, trente-cinq
+ * pour cent d'un semis dense ressemble encore à de l'herbe éparse ; vu de
+ * dessus, c'est un parterre régulier d'un mur à l'autre.
+ *
+ * Le plancher existait pour une bonne raison — une décroissance pure laissait
+ * le centre entièrement nu — mais sa valeur n'avait jamais été vérifiée contre
+ * le NOMBRE de tirages. Dans le réfectoire, 142 m² à neuf tentatives le mètre
+ * font près de 1 300 tirages : un plancher de 0,35 en retient 450 au centre.
+ * Une probabilité faible multipliée par beaucoup de tirages reste beaucoup.
+ */
+const PLANCHER_FRICHE = 0.02;
+
+/**
+ * Foyers de colonisation : les points par où la friche entre réellement.
+ *
+ * ─── Ce qui manquait au semis, et que ni la densité ni le plancher ne donnent
+ *
+ * Une friche ne pousse pas en nappe régulière le long des murs : elle part de
+ * POINTS — une fuite au plafond, un joint de vitrage qui a lâché, un angle qui
+ * prend l'eau — et s'étale en taches autour d'eux. C'est cette structure en
+ * taches qu'on lit comme « la nature a repris », là où une répartition
+ * uniforme, même correctement décroissante, se lit comme « quelqu'un a semé du
+ * gazon ».
+ *
+ * Les foyers se placent sur les parois, et deux fois plus souvent du côté
+ * VITRÉ : c'est par là qu'arrivent la lumière et la pluie de sable, et c'est
+ * là que la végétation d'une serre abandonnée part en premier. Le reste de la
+ * salle n'en reçoit que ce que les joints veulent bien porter.
+ */
+function tirerFoyers(chambre, suivant) {
+  const { largeur, profondeur } = chambre.taille;
+  const demiX = (largeur * MODULE) / 2;
+  const demiZ = (profondeur * MODULE) / 2;
+  const envahi = (chambre.etat ?? 'soigne') === 'envahi';
+  // Une salle deux fois plus grande a deux fois plus de parois, donc deux fois
+  // plus d'endroits par où prendre l'eau. Le compte suit la surface, mais
+  // lentement : au-delà de cinq ou six taches, on retombe sur de l'uniforme.
+  const surface = largeur * profondeur * MODULE * MODULE;
+  const nombre = envahi
+    ? Math.min(6, Math.max(3, Math.round(surface / 36)))
+    : Math.min(3, Math.max(1, Math.round(surface / 70)));
+
+  const murs = ['nord', 'sud', 'est', 'ouest'];
+  const foyers = [];
+  for (let i = 0; i < nombre; i++) {
+    // Le mur vitré compte double dans le tirage.
+    const panier = chambre.verriere ? [...murs, chambre.verriere, chambre.verriere] : murs;
+    const mur = panier[Math.floor(suivant() * panier.length) % panier.length];
+    const long = (suivant() * 2 - 1) * 0.82;
+    const creux = 0.08 + suivant() * 0.17;  // à quelle profondeur la tache mord
+    const pos = {
+      nord: { x: long * demiX, z: -demiZ * (1 - creux) },
+      sud: { x: long * demiX, z: demiZ * (1 - creux) },
+      ouest: { x: -demiX * (1 - creux), z: long * demiZ },
+      est: { x: demiX * (1 - creux), z: long * demiZ },
+    }[mur];
+    foyers.push({ ...pos, rayon: (envahi ? 1.5 : 1.0) + suivant() * (envahi ? 1.9 : 0.8) });
+  }
+  return foyers;
+}
+
+/**
+ * Vigueur de la friche en un point : 0 loin de tout foyer, 1 au cœur d'un.
+ *
+ * Exportée pour que les tests mesurent la RÉPARTITION produite et non la
+ * formule qu'ils auraient recopiée — la leçon du plancher à 0,35 est
+ * exactement celle-là : une constante que rien ne mesure est une constante que
+ * personne ne vérifie.
+ */
+export function vigueurFriche(foyers, x, z) {
+  let meilleure = 0;
+  for (const f of foyers) {
+    const d = Math.hypot(f.x - x, f.z - z);
+    meilleure = Math.max(meilleure, Math.exp(-(d * d) / (f.rayon * f.rayon)));
+  }
+  return meilleure;
+}
 
 /**
  * Pas du carrelage, en mètres. Deux carreaux par module, comme `sol()`.
@@ -229,6 +316,14 @@ export function interdits(chambre, depart) {
     const avance = signe * (bord - 0.4 - d);
     rond(surZ ? 0 : avance, surZ ? avance : 0, couloir);
   }
+  // Les îlots. Une table au milieu d'une pièce est du mobilier POSÉ : ni
+  // l'herbe ni les caisses de mur n'ont à la traverser. C'est la même règle
+  // que pour les épreuves, et elle est lue au même endroit — une liste tenue
+  // à la main oublierait l'îlot ajouté la semaine suivante.
+  for (const decl of chambre.ilots ?? []) {
+    const pos = positionIlot(chambre, decl);
+    zones.push({ x: pos.x, z: pos.z, demiLargeur: pos.demiX + 0.18, demiProfondeur: pos.demiZ + 0.18 });
+  }
   return zones;
 }
 
@@ -323,6 +418,7 @@ export function semer(chambre, { depart, graine = 7, densite } = {}) {
   const tentatives = Math.round(surface * (densite ?? DENSITE[etat] ?? 0.3));
 
   const suivant = hasard(graine);
+  const foyers = tirerFoyers(chambre, suivant);
   const places = [];
 
   for (let i = 0; i < tentatives; i++) {
@@ -355,8 +451,26 @@ export function semer(chambre, { depart, graine = 7, densite } = {}) {
     // partout, simplement moins densément loin des parois. Une décroissance
     // pure laissait le centre entièrement nu, ce que les références démentent —
     // on y voit de l'herbe jusqu'au milieu de la salle, dans les joints.
+    // La friche part des BORDS et surtout des FOYERS. Le long d'une paroi elle
+    // s'installe volontiers ; dans une tache d'infiltration, presque à coup
+    // sûr ; ailleurs, seulement ce que les joints portent.
     const proche = Math.exp(-distanceAuBord(chambre, x, z) / PORTEE_COLONISATION);
-    if (suivant() > 0.35 + 0.65 * proche) continue;
+    const vigueur = vigueurFriche(foyers, x, z);
+    const chance = PLANCHER_FRICHE
+      + (1 - PLANCHER_FRICHE) * Math.max(proche * 0.55, vigueur);
+    if (suivant() > chance) continue;
+    // ─── Ce qui est gros et ce qui fleurit ne pousse qu'au cœur d'une tache ──
+    //
+    // Fougères, buissons, plantes à fleurs : ils demandent de l'eau et de la
+    // durée. Semés partout, ils donnaient le défaut le plus visible du jeu vu
+    // d'en haut — des fleurs violettes, des buissons cramoisis et des plantes
+    // vert vif isolés au milieu d'un carrelage propre, chacun correct, aucun à
+    // sa place, et une palette qui partait dans toutes les directions.
+    //
+    // Les cantonner au cœur des foyers règle les deux d'un coup : la couleur
+    // revient là où elle se justifie, et elle revient GROUPÉE, ce qui est la
+    // seule façon dont elle existe dans la nature.
+    if (choisi.empriseVisee >= 0.4 && vigueur < 0.62) continue;
     // 2. Du sol sous TOUTE l'emprise. C'est la règle qui manquait.
     if (!solPorte(chambre, x, z, rayon)) continue;
     // 3. Dans la pièce, en gardant le dégagement des cloisons.

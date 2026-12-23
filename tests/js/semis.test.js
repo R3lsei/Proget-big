@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 
 import { CHAMBRES } from '../../game/js/gameplay/chambres.js';
 import { semer, interdits, SEMABLES, DENSITE, VARIATION } from '../../game/js/rendering/semis.js';
-import { departDe, solPorte, solPresent, positionEpreuve } from '../../game/js/rendering/plan.js';
+import { departDe, solPorte, solPresent, positionEpreuve, positionIlot } from '../../game/js/rendering/plan.js';
 import { ESPECES } from '../../game/js/rendering/vegetation.js';
 import { MODULE } from '../../game/js/rendering/kit.js';
 
@@ -266,6 +266,59 @@ test('rien ne se pose sur une épreuve', () => {
       });
       assert.ok(couvre,
         `« ${decl.id} » de ${chambre.id} n'est protégée par aucune zone interdite`);
+    }
+  }
+});
+
+test('un îlot ne barre jamais ce qui se joue', () => {
+  // Les îlots sont la seule chose du jeu qu'on pose à la main AU MILIEU d'une
+  // pièce, et c'est précisément là que se trouvent les mécanismes. Une table
+  // sur une plaque de pression, un banc dans l'embrasure, un fût contre un
+  // terminal : rien de tout cela ne casse un test de résolubilité, parce que
+  // le solveur ne regarde jamais les coordonnées. Ça ne se verrait qu'en jeu,
+  // en découvrant qu'on ne peut pas poser l'objet là où il faut.
+  //
+  // `interdits` connaît déjà toutes ces zones — portes, réceptacles,
+  // terminaux, épreuves, départ. On vérifie donc les îlots CONTRE elle, et
+  // non contre une liste recopiée ici qui vieillirait à part.
+  for (const chambre of CHAMBRES) {
+    const depart = departDe(chambre);
+    // Les zones de JEU seules : on rebâtit la liste sur une chambre sans
+    // îlots. Comparer les îlots à `interdits` tel quel les compare aussi les
+    // uns aux autres — or un banc DOIT toucher sa table, et deux tables de
+    // cantine se suivent à un mètre. Un invariant qui interdit ça interdit
+    // justement le mobilier qu'on veut.
+    const zones = interdits({ ...chambre, ilots: [] }, depart);
+    for (const decl of chambre.ilots ?? []) {
+      const pos = positionIlot(chambre, decl);
+      for (const zone of zones) {
+        const dx = Math.abs(zone.x - pos.x) - (zone.demiLargeur ?? zone.rayon ?? 0);
+        const dz = Math.abs(zone.z - pos.z) - (zone.demiProfondeur ?? zone.rayon ?? 0);
+        const ecart = Math.hypot(Math.max(dx, 0), Math.max(dz, 0));
+        const besoin = Math.hypot(pos.demiX, pos.demiZ);
+        assert.ok(ecart > besoin,
+          `${chambre.id} : l'îlot « ${decl.piece} » en (${decl.x}, ${decl.z}) `
+          + `empiète sur une zone de jeu (${ecart.toFixed(2)} m de marge pour `
+          + `${besoin.toFixed(2)} m d'encombrement)`);
+      }
+    }
+  }
+});
+
+test('un îlot reste DANS la pièce et sur du sol', () => {
+  // Un îlot déclaré hors des murs ne lève aucune erreur : il se bâtit, il se
+  // dessine, et il flotte dehors. Celui qui le déclare travaille en modules de
+  // tête, et une chambre sur deux a une taille différente.
+  for (const chambre of CHAMBRES) {
+    const demiX = (chambre.taille.largeur * MODULE) / 2;
+    const demiZ = (chambre.taille.profondeur * MODULE) / 2;
+    for (const decl of chambre.ilots ?? []) {
+      const pos = positionIlot(chambre, decl);
+      assert.ok(Math.abs(pos.x) + pos.demiX < demiX - 0.3
+        && Math.abs(pos.z) + pos.demiZ < demiZ - 0.3,
+        `${chambre.id} : l'îlot « ${decl.piece} » déborde de la pièce`);
+      assert.ok(solPorte(chambre, pos.x, pos.z, Math.max(pos.demiX, pos.demiZ)),
+        `${chambre.id} : l'îlot « ${decl.piece} » est au-dessus du vide`);
     }
   }
 });

@@ -128,6 +128,14 @@ const REVEIL = {
   // produire, et elle ment sur ce que la salle demande. Ou bien on bâtit ces
   // obstacles pour de vrai — des sangles à trancher, une trappe à forcer — ou
   // bien on les retire. Les écrire sans les bâtir était le seul choix à exclure.
+
+  // Salle d'observation : deux paillasses d'examen et un fût. On ne meuble pas
+  // davantage — c'est la première salle, le joueur apprend à regarder, et tout
+  // ce qu'on ajoute ici est un endroit de plus où chercher pour rien.
+  ilots: [
+    { piece: 'paillasse', x: -2.2, z: -1.3, rotation: 0, hauteur: 0.95, taille: [1.9, 0.72] },
+    { piece: 'fut', x: -3.0, z: 0.6, hauteur: 1.0, taille: [0.7, 0.7] },
+  ],
   porte: { mur: 'nord', ouverture: 2 },
   // Plus de jardinière : ce bac procédural était le dernier reste de l'époque
   // où le décor était fabriqué par formule, et il jurait franchement à côté du
@@ -280,6 +288,23 @@ const SERRE = {
     largeur: 1.1, hauteur: 1.3,
   }],
   sortie: { toutes: ['plaque_charge', 'capteur', 'pont', 'barre'] },
+
+  // Serre : deux tables de culture au centre, alignées sur la trame, et un
+  // bac. L'alignement compte autant que la présence — une serre est un lieu
+  // RANGÉ par métier, et c'est ce qui rend la végétation qui la déborde
+  // lisible comme un abandon plutôt que comme du désordre.
+  ilots: [
+    // ─── Une seule pièce, et c'est la salle qui l'impose ────────────────────
+    //
+    // J'avais prévu deux tables de culture au centre. Le balayage des
+    // emplacements libres a répondu ZÉRO : entre le gouffre qui traverse la
+    // serre de part en part, la passerelle, les deux plaques et le capteur, il
+    // ne reste pas un mètre carré libre assez grand. Une salle déjà pleine de
+    // jeu n'a pas besoin qu'on la meuble, et insister aurait voulu dire
+    // déplacer une énigme pour faire tenir un décor.
+    { piece: 'caisse_1', x: 3.1, z: 2.9, taille: [0.8, 0.8], hauteur: 0.7 },
+
+  ],
   porte: { mur: 'nord', ouverture: 2 },
   // Plus de lierre procédural : ses tiges filiformes juraient à côté des vrais
   // modèles, et l'une d'elles se retrouvait derrière la verrière en arc. La
@@ -502,6 +527,16 @@ const HALLE = {
   sortie: { toutes: ['monte_charge', 'capot'] },
   // La porte est SUR la mezzanine. `aFranchi` teste désormais la hauteur :
   // sans cela, passer dessous au rez-de-chaussée aurait terminé la salle.
+
+  // Halle de maintenance : un poste de travail et son stock, groupés d'un même
+  // côté pour laisser la course du monte-charge entièrement libre. Un îlot
+  // sous une machine qui monte serait un piège invisible.
+  ilots: [
+    { piece: 'paillasse', x: -5.3, z: -2.4, rotation: 1.5708, hauteur: 0.95, taille: [1.9, 0.72] },
+    { piece: 'caisse_1', x: -2.2, z: 2.4, rayon: 0.45, hauteur: 0.7 },
+    { piece: 'fut', x: -3.2, z: 1.8, hauteur: 1.0, taille: [0.7, 0.7] },
+    { piece: 'colonne_conduits', x: 5.7, z: -3.8, hauteur: 3.4, taille: [0.9, 0.9] },
+  ],
   porte: { mur: 'nord', ouverture: 2, y: 2.8 },
 
   consigne: {
@@ -596,6 +631,16 @@ const BLOC = {
   },
 
   sortie: { toutes: ['cadenas', 'plaque'] },
+
+  // Bloc de confinement : une rangée de stockage, parallèle à la cage. Deux
+  // lignes de mobilier qui se répondent donnent une circulation — un couloir
+  // entre la cage et le stock — là où un semis de caisses donne un entrepôt.
+  ilots: [
+    { piece: 'caisse_1', x: -0.9, z: -2.2, rayon: 0.45, hauteur: 0.7 },
+    { piece: 'caisse_2', x: 0.1, z: -2.2, rayon: 0.45, hauteur: 0.6 },
+    { piece: 'fut', x: 1.1, z: -2.2, hauteur: 1.0, taille: [0.7, 0.7] },
+    { piece: 'paillasse', x: 0, z: 1.2, rotation: 0, hauteur: 0.95, taille: [1.9, 0.72] },
+  ],
   porte: { mur: 'ouest', ouverture: 2 },
 
   consigne: {
@@ -672,6 +717,27 @@ const REFECTOIRE = {
   }],
 
   sortie: { toutes: ['feu'] },
+
+  // ─── Le réfectoire doit RESSEMBLER à un réfectoire ────────────────────────
+  //
+  // Deux tables et leurs quatre bancs, en rangées parallèles, plus un
+  // comptoir. C'est la salle qui a motivé toute cette passe : elle s'appelait
+  // « Réfectoire » et ne contenait pas une table. Le panneau promettait une
+  // cantine, la géométrie montrait un entrepôt, et aucune quantité de verdure
+  // n'aurait rattrapé ça.
+  //
+  // Les tables sont alignées et espacées régulièrement, comme dans toute
+  // cantine du monde. C'est volontairement le mobilier le plus RANGÉ du jeu :
+  // l'abandon se lit d'autant mieux que l'ordre d'origine est encore visible.
+  ilots: [
+    { piece: 'table', x: -4.4, z: -1.1, rotation: 0, hauteur: 0.78, taille: [1.8, 0.78] },
+    { piece: 'banc', x: -4.4, z: -1.85, rotation: 0, hauteur: 0.5, taille: [1.6, 0.3] },
+    { piece: 'banc', x: -4.4, z: -0.35, rotation: 0, hauteur: 0.5, taille: [1.6, 0.3] },
+    { piece: 'table', x: -4.4, z: 1.5, rotation: 0, hauteur: 0.78, taille: [1.8, 0.78] },
+    { piece: 'banc', x: -4.4, z: 0.75, rotation: 0, hauteur: 0.5, taille: [1.6, 0.3] },
+    { piece: 'banc', x: -4.4, z: 2.25, rotation: 0, hauteur: 0.5, taille: [1.6, 0.3] },
+    { piece: 'paillasse', x: -0.7, z: 0.3, rotation: 1.5708, hauteur: 0.95, taille: [1.9, 0.72] },
+  ],
   porte: { mur: 'sud', ouverture: 2.2 },
 
   consigne: {
@@ -739,6 +805,18 @@ const OPTIQUE = {
   // c'est de devoir les mener ensemble, avec une seule masse dans la salle,
   // que vient la difficulté.
   sortie: { toutes: ['renvoi', 'plaque'] },
+
+  // Poste optique : deux bancs optiques alignés FACE AU RENVOI, sur le seul
+  // couloir que la salle laisse libre à l'est. Ils ne servent à rien dans
+  // l'énigme, et c'est exactement leur rôle — ils disent à quoi servait la
+  // pièce quand elle servait encore, et ils pointent vers ce qu'il faut
+  // réparer sans qu'une ligne de texte ait à le dire.
+  ilots: [
+    { piece: 'banque_optique', x: 4.0, z: -2.0, rotation: 0, hauteur: 1.45, taille: [2.2, 0.5] },
+    { piece: 'banque_optique', x: 4.0, z: 0.5, rotation: 0, hauteur: 1.45, taille: [2.2, 0.5] },
+    { piece: 'paillasse', x: 2.2, z: 1.2, rotation: 1.5708, hauteur: 0.95, taille: [1.9, 0.72] },
+    { piece: 'fut', x: 3.7, z: -3.8, hauteur: 1.0, taille: [0.7, 0.7] },
+  ],
   porte: { mur: 'sud', ouverture: 2 },
 
   consigne: {

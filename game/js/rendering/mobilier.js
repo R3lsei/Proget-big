@@ -23,7 +23,7 @@
 // placement se teste, un maillage non.
 
 import { MODULE } from './kit.js';
-import { ORIENTATIONS, solPresent } from './plan.js';
+import { ORIENTATIONS, solPresent, positionIlot } from './plan.js';
 import { interdits } from './semis.js';
 
 /**
@@ -121,6 +121,31 @@ export function meubler(chambre, { depart, graine = 11, densite = DENSITE_MOBILI
   const suivant = hasard(graine);
   const zones = interdits(chambre, depart);
   const poses = [];
+
+  // ─── Les îlots : du mobilier POSÉ À LA MAIN, au milieu de la pièce ────────
+  //
+  // Tout le mobilier du jeu était plaqué contre les murs, et le centre de
+  // chaque salle restait un carrelage nu de dix mètres de côté. Vu de l'entrée
+  // ça passait ; vu d'en haut, les six salles se ressemblaient toutes — un
+  // anneau de caisses autour d'un vide.
+  //
+  // Et surtout, aucune salle ne ressemblait à son NOM. Un réfectoire sans
+  // table, un poste optique sans instrument : le panneau annonce un lieu que
+  // la géométrie ne tient pas.
+  //
+  // Les îlots sont donc déclarés, pas tirés au sort. C'est le seul endroit du
+  // jeu où le hasard n'a rien à faire : ce qui donne son identité à une pièce
+  // est précisément ce qu'on choisit. Le semis et le mobilier de mur les
+  // contournent, la physique les rend solides.
+  for (const decl of chambre.ilots ?? []) {
+    const pos = positionIlot(chambre, decl);
+    poses.push({
+      // `y: 0` explicitement : le poseur fait `pose.y + ...`, et un champ
+      // absent y devient NaN au lieu de zéro.
+      meuble: decl.piece, x: pos.x, y: 0, z: pos.z,
+      rotation: pos.rotation, debout: false, ilot: true,
+    });
+  }
 
   for (const [orientation, { normale }] of Object.entries(ORIENTATIONS)) {
     // Le mur vitré reste nu : c'est la vue, et rien ne se met devant.
