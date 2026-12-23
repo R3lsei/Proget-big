@@ -25,6 +25,8 @@ import { batir, departDe, aFranchi } from '../rendering/batisseur.js';
 import { ambiance, clignotement, COULEUR_SPOT, enMetres, pieceFabriquee } from '../rendering/kit.js';
 import { dehors, soleilDeTempete, cieletSable, PORTEE_VISION } from '../rendering/dehors.js';
 import { creerComposeur, redimensionner } from '../rendering/posttraitement.js';
+import { PALIERS, ECHANTILLONS, REPOS, palierSuivant, nouvelleFinesse, mediane }
+  from '../rendering/finesse.js';
 import { semer } from '../rendering/semis.js';
 import { chargerEspece, planterSemis, chargerMeuble, poserMobilier } from '../rendering/vegetation.js';
 import { MEUBLES, meubler } from '../rendering/mobilier.js';
@@ -84,7 +86,26 @@ const VITESSE_PORTE = 1.4;
 export function demarrer(canvas, indexChambre = 0) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setSize(canvas.clientWidth || 1280, canvas.clientHeight || 720);
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Finesse de rendu : voir `finesse.js`. On part sous le maximum et on laisse
+  // la mesure décider — c'est la machine du joueur qui tranche, pas un pari
+  // écrit ici. `plafondFinesse` est ce que l'écran peut montrer ; `PALIERS` dit
+  // quelle part on en calcule.
+  const compteur = document.createElement('div');
+  compteur.id = 'compteur';
+  compteur.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:50;'
+    + 'font:12px/1.5 ui-monospace,monospace;color:#9ff;background:rgba(0,0,0,.62);'
+    + 'padding:6px 9px;border-radius:6px;white-space:pre;display:none;'
+    + 'pointer-events:none';
+  document.body.appendChild(compteur);
+
+  const plafondFinesse = Math.min(devicePixelRatio, 2);
+  const finesse = nouvelleFinesse();
+  const appliquerFinesse = () => {
+    const ratio = plafondFinesse * PALIERS[finesse.palier];
+    renderer.setPixelRatio(ratio);
+    image?.composeur?.setPixelRatio?.(ratio);
+  };
+  renderer.setPixelRatio(plafondFinesse * PALIERS[finesse.palier]);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -683,6 +704,13 @@ export function demarrer(canvas, indexChambre = 0) {
     // passe du temps, et c'est ce temps qui distingue le bon outil du moyen de
     // fortune. L'appui bref garde son rôle — prendre, poser, enclencher.
     if (e.code === 'KeyE') { intentions.effort = true; if (!e.repeat) agir(); }
+    // F : le compteur. « Ça rame » n'est pas une mesure ; 38 images par seconde
+    // en est une, et c'est la seule qui existe sur la machine du joueur — ici,
+    // le rendu logiciel ne sait rien dire des vraies cartes graphiques.
+    if (e.code === 'KeyF' && !e.repeat) {
+      etat.compteurVisible = !etat.compteurVisible;
+      compteur.style.display = etat.compteurVisible ? 'block' : 'none';
+    }
   });
   addEventListener('keyup', (e) => {
     if (TOUCHES[e.code]) intentions[TOUCHES[e.code]] = false;
@@ -998,8 +1026,18 @@ export function demarrer(canvas, indexChambre = 0) {
 
   let precedent = performance.now();
   let accumulateur = 0;
+  /** Horodatage du rendu précédent, pour mesurer le temps d'une image. Il lui
+   *  faut sa propre variable : `precedent` est remis à jour en haut de boucle,
+   *  et vaudrait donc toujours zéro une fois l'image rendue. */
+  let dernierRendu = 0;
 
   function boucle(maintenant) {
+    // Le compteur du renderer se remet à zéro à CHAQUE `render`, et la chaîne
+    // de post-traitement en fait quatre par image : lu à la fin, il ne montre
+    // que la dernière passe — un rectangle, deux triangles. On prend donc la
+    // main sur la remise à zéro pour mesurer l'image entière, ombres comprises.
+    renderer.info.autoReset = false;
+    renderer.info.reset();
     accumulateur += Math.min((maintenant - precedent) / 1000, RETARD_MAX);
     precedent = maintenant;
     // Pendant une cinématique, la simulation est GELÉE. Pas ralentie : gelée.
@@ -1053,6 +1091,39 @@ export function demarrer(canvas, indexChambre = 0) {
     // désaccordés se lisent comme un défaut d'affichage.
     etat.secondes = secondes;
     image.composeur.render();
+
+    // ─── On mesure APRÈS avoir rendu ────────────────────────────────────────
+    //
+    // Le temps d'une image ne se connaît qu'une fois l'image faite. On observe
+    // donc l'écart entre deux passages ici, et on ne décide qu'au bout de
+    // `ECHANTILLONS` images — jamais sur une seule, qui ne dit rien.
+    const ecartImage = dernierRendu > 0 ? maintenant - dernierRendu : 0;
+    dernierRendu = maintenant;
+    if (ecartImage > 0) {
+      finesse.mesures.push(ecartImage);
+      if (finesse.mesures.length > ECHANTILLONS) finesse.mesures.shift();
+    }
+    finesse.repos = Math.max(0, finesse.repos - ecartImage / 1000);
+    const vise = palierSuivant(finesse);
+    if (vise !== finesse.palier) {
+      finesse.palier = vise;
+      appliquerFinesse();
+      // On repart d'une page blanche : les images qui suivent sont lentes à
+      // cause de la réallocation des cibles de rendu, pas à cause de la scène.
+      finesse.mesures.length = 0;
+      finesse.repos = REPOS;
+    }
+    etat.finesse = PALIERS[finesse.palier];
+    if (etat.compteurVisible && finesse.mesures.length > 4) {
+      const ms = mediane(finesse.mesures);
+      compteur.textContent =
+        `${Math.round(1000 / ms)} images/s   ${ms.toFixed(1)} ms\n`
+        + `finesse ${PALIERS[finesse.palier]} x ${plafondFinesse}`
+        + ` = ${(PALIERS[finesse.palier] * plafondFinesse).toFixed(2)}\n`
+        + `${renderer.info.render.calls} appels  `
+        + `${(renderer.info.render.triangles / 1000).toFixed(0)}k triangles`;
+    }
+
     requestAnimationFrame(boucle);
   }
   requestAnimationFrame(boucle);

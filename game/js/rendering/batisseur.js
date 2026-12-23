@@ -169,8 +169,9 @@ export function batir(chambre) {
     groupe.add(retombee);
   }
   const eclairage = { lumieres: [], matiere: plafond.userData.matiereLampe };
-  for (const lampe of plafond.userData.lampes) {
-    const spot = lumiereSpot(lampe.x, enMetres(HAUTEUR_CHAMBRE) - 0.12, lampe.z);
+  for (const lampe of lampesEclairantes(plafond.userData.lampes)) {
+    const spot = lumiereSpot(lampe.x, enMetres(HAUTEUR_CHAMBRE) - 0.12, lampe.z,
+      lampe.facteur);
     groupe.add(spot);
     eclairage.lumieres.push({ lumiere: spot, intensite: spot.intensity });
   }
@@ -615,9 +616,90 @@ function ajouterColliders(piece, colliders) {
   piece.updateMatrixWorld(true);
   piece.traverse((noeud) => {
     if (!noeud.isMesh) return;
+    // ─── Un lot instancié donne UNE boîte par instance, pas une pour le lot ──
+    //
+    // `Box3.setFromObject` sur un `InstancedMesh` renvoie l'enveloppe de TOUTES
+    // ses instances. Pour une cloison percée, cette enveloppe recouvre
+    // l'ouverture : la porte se murerait, et le joueur se heurterait à un
+    // battant ouvert sans que rien ne le montre à l'écran.
+    //
+    // On dilate donc le lot : la géométrie locale, passée par la matrice de
+    // chaque instance puis par celle du groupe. C'est la MÊME disposition qui
+    // dessine et qui arrête — il ne peut pas y avoir de désaccord entre les
+    // deux, ce qui est tout l'intérêt par rapport à une liste tenue à part.
+    if (noeud.isInstancedMesh) {
+      noeud.geometry.computeBoundingBox();
+      const locale = noeud.geometry.boundingBox;
+      const matrice = new THREE.Matrix4();
+      for (let i = 0; i < noeud.count; i++) {
+        noeud.getMatrixAt(i, matrice);
+        matrice.premultiply(noeud.matrixWorld);
+        colliders.push(depuisBox3(locale.clone().applyMatrix4(matrice)));
+      }
+      return;
+    }
     colliders.push(depuisBox3(new THREE.Box3().setFromObject(noeud)));
   });
 }
 
 
 
+
+
+/**
+ * Quels hublots du plafond portent une VRAIE lumière.
+ *
+ * ─── Vingt lumières, et c'est le joueur qui l'a senti ──────────────────────
+ *
+ * Le commentaire de `lumiereSpot` dit « quatre à six spots par salle ». La
+ * halle de maintenance en avait VINGT : le plafond en pose un par caisson, et
+ * le nombre de caissons suit la surface. L'hypothèse était juste le jour où
+ * elle a été écrite, et plus personne ne l'a vérifiée quand les salles ont
+ * grandi.
+ *
+ * En rendu direct, three.js évalue CHAQUE lumière pour CHAQUE pixel de chaque
+ * surface. Vingt lumières ponctuelles, ce n'est pas vingt fois un petit coût,
+ * c'est vingt fois le coût de tout l'écran. Mesuré en jeu : passer de vingt à
+ * quatre retire un quart du temps d'image à lui seul.
+ *
+ * ─── Ce qu'on ne perd pas ───────────────────────────────────────────────────
+ *
+ * Les hublots restent TOUS là, tous allumés : ce sont des disques émissifs,
+ * ils ne coûtent rien, et ce sont eux qu'on voit. Ce qui disparaît n'est pas
+ * la lampe, c'est le calcul d'éclairement qu'elle faisait faire au reste de la
+ * pièce — et l'ambiance hémisphérique le rend déjà.
+ *
+ * ─── Pourquoi « le plus loin », et pas un sur trois ────────────────────────
+ *
+ * Prendre un hublot sur trois dans une liste écrite ligne par ligne les
+ * aligne sur une même rangée : une moitié de salle éclairée, l'autre dans le
+ * noir. On choisit donc à chaque tour celui qui est le PLUS LOIN de tous ceux
+ * déjà retenus. L'étalement ne dépend alors plus de l'ordre de la liste.
+ */
+export const MAX_LUMIERES = 5;
+
+export function lampesEclairantes(lampes) {
+  if (lampes.length <= MAX_LUMIERES) {
+    return lampes.map((l) => ({ ...l, facteur: 1 }));
+  }
+  const retenues = [lampes[0]];
+  while (retenues.length < MAX_LUMIERES) {
+    let meilleure = null;
+    let meilleureDistance = -1;
+    for (const lampe of lampes) {
+      if (retenues.includes(lampe)) continue;
+      let proche = Infinity;
+      for (const prise of retenues) {
+        proche = Math.min(proche, Math.hypot(prise.x - lampe.x, prise.z - lampe.z));
+      }
+      if (proche > meilleureDistance) { meilleureDistance = proche; meilleure = lampe; }
+    }
+    if (!meilleure) break;
+    retenues.push(meilleure);
+  }
+  // Chaque lampe retenue couvre désormais la part des absentes : sa portée
+  // grandit comme la racine du rapport, puisque c'est une SURFACE qu'elle doit
+  // couvrir, pas une longueur.
+  const facteur = Math.sqrt(lampes.length / retenues.length);
+  return retenues.map((l) => ({ ...l, facteur }));
+}

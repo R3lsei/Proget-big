@@ -233,6 +233,49 @@ function materiauPanneau(etat) {
  * rasante des verrières et donnent au mur son échelle. Un mur lisse est
  * exactement ce qui faisait paraître la version précédente une maquette.
  */
+/**
+ * Un lot de pièces identiques en UN SEUL appel de dessin.
+ *
+ * ─── Pourquoi c'était le plus gros gâchis du jeu ───────────────────────────
+ *
+ * Les murs d'une salle sont faits de panneaux : une cloison de 14 modules sur
+ * 3 en compte 42, et ils partagent tous la MÊME géométrie et le MÊME matériau.
+ * Ils étaient pourtant 42 maillages distincts, donc 42 appels de dessin — et
+ * en comptant les trois cloisons, le plafond et les dalles, la halle de
+ * maintenance en dépensait environ CENT CINQUANTE pour mille cinq cents
+ * triangles. Mille cinq cents : une poignée de secondes de calcul pour une
+ * carte graphique, étalée sur cent cinquante changements d'état.
+ *
+ * Le coût d'une image ne se compte pas en triangles mais en appels, et c'est
+ * exactement le piège : la scène paraissait légère (148 000 triangles, rien du
+ * tout) pendant que le processeur passait son temps à préparer des dessins de
+ * douze triangles.
+ *
+ * Un `InstancedMesh` les rend tous d'un coup. Les décalages et les rotations
+ * de panneau — ce qui raconte l'abandon — tiennent dans la matrice de chaque
+ * instance : on ne perd rien de ce qui se voit.
+ */
+export function lotInstancie(nom, geometrie, matiere, poses) {
+  const maille = new THREE.InstancedMesh(geometrie, matiere, poses.length);
+  maille.name = nom;
+  const matrice = new THREE.Matrix4();
+  const quartier = new THREE.Quaternion();
+  const point = new THREE.Vector3();
+  const euler = new THREE.Euler();
+  const unite = new THREE.Vector3(1, 1, 1);
+  poses.forEach((pose, i) => {
+    point.set(pose.x, pose.y, pose.z);
+    euler.set(pose.rx ?? 0, pose.ry ?? 0, pose.rz ?? 0);
+    quartier.setFromEuler(euler);
+    matrice.compose(point, quartier, unite);
+    maille.setMatrixAt(i, matrice);
+  });
+  maille.instanceMatrix.needsUpdate = true;
+  maille.castShadow = true;
+  maille.receiveShadow = true;
+  return maille;
+}
+
 export function mur({ largeur = 4, hauteur = HAUTEUR_CHAMBRE, etat = 'soigne' } = {}) {
   const groupe = new THREE.Group();
   groupe.name = `mur_${largeur}x${hauteur}_${etat}`;
@@ -242,23 +285,22 @@ export function mur({ largeur = 4, hauteur = HAUTEUR_CHAMBRE, etat = 'soigne' } 
   const geometriePanneau = new THREE.BoxGeometry(
     MODULE - JOINT * 2, MODULE - JOINT * 2, EPAISSEUR);
 
+  const poses = [];
   for (let colonne = 0; colonne < largeur; colonne++) {
     for (let rangee = 0; rangee < hauteur; rangee++) {
-      const panneau = new THREE.Mesh(geometriePanneau, matiere);
-      panneau.position.set(
-        (colonne - (largeur - 1) / 2) * MODULE,
-        (rangee + 0.5) * MODULE,
-        0);
       // Un panneau déboîté par endroits raconte l'abandon mieux qu'une tache.
-      if (etat === 'envahi' && (colonne * 7 + rangee * 3) % 11 === 0) {
-        panneau.position.z += 0.03;
-        panneau.rotation.z = 0.012;
-      }
-      panneau.castShadow = true;
-      panneau.receiveShadow = true;
-      groupe.add(panneau);
+      // Le déboîtement passe dans la matrice d'instance : il ne coûte rien de
+      // plus qu'un panneau droit, et il se voit exactement pareil.
+      const deboite = etat === 'envahi' && (colonne * 7 + rangee * 3) % 11 === 0;
+      poses.push({
+        x: (colonne - (largeur - 1) / 2) * MODULE,
+        y: (rangee + 0.5) * MODULE,
+        z: deboite ? 0.03 : 0,
+        rz: deboite ? 0.012 : 0,
+      });
     }
   }
+  groupe.add(lotInstancie(`panneaux_${largeur}x${hauteur}`, geometriePanneau, matiere, poses));
 
   // Fond de joint : c'est lui qu'on voit dans les creux.
   const fond = new THREE.Mesh(
@@ -604,10 +646,14 @@ export function plafondCaissons({ largeur = 8, profondeur = 8, etat = 'soigne' }
 
   // Nervures : elles découpent le plafond en caissons et lui donnent l'échelle.
   const nervure = new THREE.BoxGeometry(largeur * MODULE, 0.06, 0.05);
+  const barres = [];
   for (let i = 1; i < profondeur; i++) {
-    const barre = new THREE.Mesh(nervure, m.ossature);
-    barre.position.set(0, -0.02, (i - profondeur / 2) * MODULE);
-    groupe.add(barre);
+    barres.push({ x: 0, y: -0.02, z: (i - profondeur / 2) * MODULE });
+  }
+  if (barres.length > 0) {
+    const lot = lotInstancie('nervures', nervure, m.ossature, barres);
+    lot.castShadow = false;   // une nervure collée au plafond n'ombre rien.
+    groupe.add(lot);
   }
 
   // Spots répartis sur une grille explicite. La première version calculait ses
@@ -626,13 +672,17 @@ export function plafondCaissons({ largeur = 8, profondeur = 8, etat = 'soigne' }
     for (let j = 0; j < rangeesZ; j++) {
       const x = ((i + 0.5) / rangeesX - 0.5) * largeur * MODULE;
       const z = ((j + 0.5) / rangeesZ - 0.5) * profondeur * MODULE;
-      const verre = new THREE.Mesh(disque, lampe);
-      verre.position.set(x, -0.03, z);
-      verre.rotation.x = Math.PI / 2;
-      groupe.add(verre);
       groupe.userData.lampes.push({ x, z });
     }
   }
+  // Tous les hublots en un seul appel. Ils restent TOUS allumés : ce sont eux
+  // qu'on voit, et ils ne coûtent plus rien. Seules quelques-unes des lampes
+  // portent une vraie lumière — voir `lampesEclairantes`.
+  const hublots = lotInstancie('hublots', disque, lampe,
+    groupe.userData.lampes.map(({ x, z }) => ({ x, y: -0.03, z, rx: Math.PI / 2 })));
+  hublots.castShadow = false;
+  hublots.receiveShadow = false;
+  groupe.add(hublots);
 
   return groupe;
 }
@@ -688,11 +738,16 @@ export function clignotement(temps, graine = 1) {
 }
 
 /** Vraie lumière d'un spot : sans ombre, donc bon marché. */
-export function lumiereSpot(x, y, z) {
+export function lumiereSpot(x, y, z, facteur = 1) {
   // Sans ombre portée : quatre à six spots par salle, chacun avec sa carte
   // d'ombre, coûteraient plus cher que tout le reste de la chambre. Le soleil
   // porte déjà les ombres qui comptent, celles de la verrière.
-  const lumiere = new THREE.PointLight(0xdfeeff, 2.2, 7, 2);
+  // `facteur` : quand une lampe en remplace plusieurs, elle doit porter plus
+  // loin et plus fort. La portée suit le facteur, l'intensité sa racine — une
+  // lampe deux fois plus lointaine n'a pas besoin d'être deux fois plus vive,
+  // elle a besoin de ne pas s'éteindre avant le mur suivant.
+  const lumiere = new THREE.PointLight(
+    0xdfeeff, 2.2 * Math.sqrt(facteur), 7 * facteur, 2);
   lumiere.position.set(x, y, z);
   lumiere.castShadow = false;
   return lumiere;
