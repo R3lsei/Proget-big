@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PALIERS, PALIER_INITIAL, BUDGET_CONFORT, BUDGET_LIMITE, ECHANTILLONS, REPOS,
-  mediane, palierSuivant, nouvelleFinesse,
+  MARGE_BRIDAGE, PART_RAPIDE,
+  mediane, percentile, palierSuivant, nouvelleFinesse,
 } from '../../game/js/rendering/finesse.js';
 
 const lot = (ms, n = ECHANTILLONS) => Array.from({ length: n }, () => ms);
@@ -39,9 +40,12 @@ test('des images confortables font monter d\'UN palier', () => {
   assert.equal(palierSuivant(etat), 2);
 });
 
-test('entre les deux budgets, on ne touche à rien', () => {
-  const entre = (BUDGET_CONFORT + BUDGET_LIMITE) / 2;
-  const etat = { palier: 2, mesures: lot(entre), repos: 0 };
+test('entre les deux budgets, une machine ESSOUFFLÉE ne monte pas', () => {
+  // Médiane à 15 ms, mais les bonnes images descendent à 6 : la machine n'est
+  // pas bridée, elle peine par moments. On ne lui en demande pas plus.
+  const mesures = [...lot(6, 10), ...lot(15, 10), ...lot(19, 10)];
+  const etat = { palier: 2, mesures, repos: 0 };
+  assert.ok(mediane(mesures) > BUDGET_CONFORT && mediane(mesures) < BUDGET_LIMITE);
   assert.equal(palierSuivant(etat), 2, 'osciller serait pire que stagner');
 });
 
@@ -100,4 +104,71 @@ test('un état neuf part d\'un palier existant et sans mesure', () => {
 test('les deux budgets laissent une zone morte', () => {
   assert.ok(BUDGET_LIMITE > BUDGET_CONFORT * 1.5,
     'sans marge, le jeu monterait et descendrait sans fin');
+});
+
+test('une machine BRIDÉE par l\'écran peut encore monter en qualité', () => {
+  // 60 Hz : 16,7 ms par image, toujours. C'est le plafond de l'écran, pas la
+  // limite de la carte. Sans cette règle, la finesse resterait à son palier de
+  // départ même sur une machine capable de trois cents images par seconde.
+  const vsync = lot(16.7);
+  assert.ok(mediane(vsync) > BUDGET_CONFORT,
+    'le seuil en millisecondes, seul, ne verrait jamais cette machine comme rapide');
+  assert.equal(palierSuivant({ palier: 2, mesures: vsync, repos: 0 }), 3);
+});
+
+test('on reconnaît le bridage à la RÉGULARITÉ, pas à la durée', () => {
+  // Même médiane dans les deux cas. Seul l'étalement change.
+  const regulier = [...lot(16.6, 15), ...lot(16.8, 15)];
+  const irregulier = [...lot(7, 15), ...lot(26, 15)];
+  assert.ok(Math.abs(mediane(regulier) - mediane(irregulier)) < 4,
+    'les deux doivent avoir une médiane voisine, sinon le test ne prouve rien');
+  assert.equal(palierSuivant({ palier: 2, mesures: regulier, repos: 0 }), 3,
+    'régulier = bridé = il reste de la marge');
+  assert.equal(palierSuivant({ palier: 2, mesures: irregulier, repos: 0 }), 2,
+    'irrégulier = la machine force déjà');
+});
+
+test('une machine bridée mais TROP LENTE descend quand même', () => {
+  // Parfaitement régulière à 33 ms : un écran à 30 Hz, ou une carte saturée
+  // qui rate une image sur deux. Régulier ne veut pas dire acceptable.
+  const etat = { palier: 3, mesures: lot(33.3), repos: 0 };
+  assert.equal(palierSuivant(etat), 2,
+    'la limite absolue doit passer AVANT la détection de bridage');
+});
+
+test('un palier qui a échoué ne se reprend plus', () => {
+  // Sans cette mémoire, une machine pile à la limite monterait, s'effondrerait,
+  // redescendrait, remonterait : la netteté battrait sans fin sous les yeux du
+  // joueur, ce qui est bien pire que de rester un cran trop bas.
+  const etat = { palier: 2, mesures: lot(16.7), repos: 0, plafond: 2 };
+  assert.equal(palierSuivant(etat), 2);
+  assert.equal(palierSuivant({ ...etat, plafond: 3 }), 3,
+    'sans plafond atteint, la même machine doit pouvoir monter');
+});
+
+test('le plafond n\'empêche jamais de DESCENDRE', () => {
+  const etat = { palier: 3, mesures: lot(80), repos: 0, plafond: 3 };
+  assert.equal(palierSuivant(etat), 2, 'un plafond est une limite haute, pas un plancher');
+});
+
+test('un état neuf n\'est bridé par aucun plafond', () => {
+  assert.equal(nouvelleFinesse().plafond, PALIERS.length - 1);
+});
+
+test('la marge de bridage laisse passer un écran réel, pas une machine qui peine', () => {
+  assert.ok(MARGE_BRIDAGE > 1.0 && MARGE_BRIDAGE < 1.35,
+    'trop serré : aucune machine réelle ne passe ; trop large : tout passe');
+  assert.ok(PART_RAPIDE > 0 && PART_RAPIDE < 0.5,
+    'la référence « au mieux » doit rester dans le bas de la distribution');
+});
+
+test('le percentile prend bien le bas de la distribution', () => {
+  const valeurs = Array.from({ length: 11 }, (_, i) => (i + 1) * 10);
+  assert.equal(percentile(valeurs, 0), 10);
+  assert.equal(percentile(valeurs, 1), 110);
+  assert.equal(percentile(valeurs, 0.5), 60);
+  assert.equal(percentile([], 0.1), 0);
+  const source = [30, 10, 20];
+  percentile(source, 0.5);
+  assert.deepEqual(source, [30, 10, 20], 'percentile ne doit pas trier sur place');
 });

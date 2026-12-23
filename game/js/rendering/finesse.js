@@ -42,11 +42,28 @@ export const BUDGET_CONFORT = 10;
 /** Au-dessus, on descend d'un palier. 20 ms, c'est déjà 50 im/s. */
 export const BUDGET_LIMITE = 20;
 
+/**
+ * Marge au-dessus des images les plus rapides en deçà de laquelle on considère
+ * que la machine est BRIDÉE et non essoufflée. Voir `palierSuivant`.
+ */
+export const MARGE_BRIDAGE = 1.12;
+
+/** Part basse des mesures qui sert de référence « au mieux de sa forme ». */
+export const PART_RAPIDE = 0.1;
+
 /** Nombre d'images observées avant toute décision. */
 export const ECHANTILLONS = 30;
 
 /** Secondes de repos après un changement, le temps que tout se réalloue. */
 export const REPOS = 1.0;
+
+/** La valeur sous laquelle se trouve la part demandée des mesures. */
+export function percentile(valeurs, part) {
+  if (valeurs.length === 0) return 0;
+  const triees = [...valeurs].sort((a, b) => a - b);
+  const rang = Math.round(part * (triees.length - 1));
+  return triees[Math.min(triees.length - 1, Math.max(0, rang))];
+}
 
 export function mediane(valeurs) {
   if (valeurs.length === 0) return 0;
@@ -64,7 +81,7 @@ export function mediane(valeurs) {
  * @param {{palier:number, mesures:number[], repos:number}} etat
  * @returns {number} le palier à appliquer (identique s'il ne faut rien changer)
  */
-export function palierSuivant({ palier, mesures, repos }) {
+export function palierSuivant({ palier, mesures, repos, plafond = PALIERS.length - 1 }) {
   // On ne juge pas pendant le repos : les images qui suivent une réallocation
   // sont lentes POUR CETTE RAISON. Les lire reviendrait à constater que la
   // baisse de qualité n'a rien donné, et à baisser encore.
@@ -73,11 +90,38 @@ export function palierSuivant({ palier, mesures, repos }) {
 
   const milieu = mediane(mesures);
   if (milieu > BUDGET_LIMITE) return Math.max(0, palier - 1);
-  if (milieu < BUDGET_CONFORT) return Math.min(PALIERS.length - 1, palier + 1);
+
+  // ─── Pourquoi un seuil en millisecondes ne suffit pas ──────────────────────
+  //
+  // Le joueur a rapporté 60 images par seconde. C'est très probablement le
+  // PLAFOND DE SON ÉCRAN, pas la vitesse du jeu : le navigateur ne rend jamais
+  // plus vite que la synchronisation verticale, et un écran à 60 Hz impose
+  // 16,7 ms par image quelle que soit la puissance de la carte graphique.
+  //
+  // Or le seuil « confortable » valait 10 ms. Derrière une synchro à 60 Hz il
+  // est INATTEIGNABLE : même sur une machine capable de 300 images par seconde,
+  // la médiane vaudra 16,7, le jeu se croira juste à la peine, et la finesse
+  // resterait bloquée à son palier de départ pour toujours. Un réglage
+  // automatique qui ne peut jamais monter n'est pas automatique.
+  //
+  // On regarde donc aussi la FORME de la distribution. Une machine bridée rend
+  // toutes ses images à la même durée — celle de l'écran : sa médiane colle à
+  // ses images les plus rapides. Une machine essoufflée, elle, s'étale : ses
+  // bonnes images restent loin sous sa médiane. L'écart entre les deux dit ce
+  // que le temps absolu ne peut pas dire.
+  const rapide = percentile(mesures, PART_RAPIDE);
+  const bridee = milieu <= rapide * MARGE_BRIDAGE;
+  if (milieu < BUDGET_CONFORT || bridee) {
+    // `plafond` : une fois qu'un palier s'est montré trop lourd, on n'y
+    // remonte plus. Sans cette mémoire, une machine pile à la limite monterait,
+    // s'effondrerait, redescendrait, remonterait — et le joueur verrait la
+    // netteté battre sans fin, ce qui est pire que de rester un cran trop bas.
+    return Math.max(0, Math.min(plafond, PALIERS.length - 1, palier + 1));
+  }
   return palier;
 }
 
 /** État neuf, prêt à observer. */
 export function nouvelleFinesse(palier = PALIER_INITIAL) {
-  return { palier, mesures: [], repos: 0 };
+  return { palier, mesures: [], repos: 0, plafond: PALIERS.length - 1 };
 }

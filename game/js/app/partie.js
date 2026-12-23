@@ -1106,6 +1106,11 @@ export function demarrer(canvas, indexChambre = 0) {
     finesse.repos = Math.max(0, finesse.repos - ecartImage / 1000);
     const vise = palierSuivant(finesse);
     if (vise !== finesse.palier) {
+      // Descendre, c'est constater que le palier qu'on quitte est trop lourd
+      // POUR CETTE MACHINE. On s'en souvient : sans ça, la règle de montée le
+      // reprendrait, il s'effondrerait de nouveau, et la netteté battrait sous
+      // les yeux du joueur sans jamais se fixer.
+      if (vise < finesse.palier) finesse.plafond = vise;
       finesse.palier = vise;
       appliquerFinesse();
       // On repart d'une page blanche : les images qui suivent sont lentes à
@@ -1116,8 +1121,14 @@ export function demarrer(canvas, indexChambre = 0) {
     etat.finesse = PALIERS[finesse.palier];
     if (etat.compteurVisible && finesse.mesures.length > 4) {
       const ms = mediane(finesse.mesures);
+      // La PIRE image, autant que la médiane : 60 images par seconde avec un
+      // à-coup à 120 ms et 60 images par seconde bien régulières se lisent
+      // pareil sur une moyenne, et ne se jouent pas du tout pareil. C'est
+      // l'à-coup qu'on ressent comme « ça rame », pas la cadence.
+      const pire = Math.max(...finesse.mesures);
       compteur.textContent =
-        `${Math.round(1000 / ms)} images/s   ${ms.toFixed(1)} ms\n`
+        `${Math.round(1000 / ms)} images/s   ${ms.toFixed(1)} ms`
+        + `   (pire ${pire.toFixed(0)} ms)\n`
         + `finesse ${PALIERS[finesse.palier]} x ${plafondFinesse}`
         + ` = ${(PALIERS[finesse.palier] * plafondFinesse).toFixed(2)}\n`
         + `${renderer.info.render.calls} appels  `
