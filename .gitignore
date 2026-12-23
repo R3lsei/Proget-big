@@ -9,3 +9,8 @@ game/generated/
 # Pour distribuer le jeu doublé : git add -f game/voices/
 game/voices/
 tools/spike-detection/lib/
+
+# Captures d'écran de travail. Elles sont livrées dans la conversation, pas
+# conservées dans l'historique : chacune pèse quelques mégaoctets de binaire
+# que git garde pour toujours, et aucune ne décrit le jeu mieux que le jeu.
+capture-*.png
