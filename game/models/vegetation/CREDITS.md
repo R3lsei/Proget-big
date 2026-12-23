@@ -7,8 +7,13 @@ sont sur https://github.com/KhronosGroup/glTF-Sample-Assets.
 | Fichier | Origine | Licence | Attribution obligatoire |
 |---|---|---|---|
 | `plante-pot.glb` | Diffuse Transmission Plant, Khronos glTF Sample Assets | **CC-BY 4.0** | **oui** |
-| `plante-pot-loin.glb` | idem, simplifié à 12 % pour les plans larges | **CC-BY 4.0** | **oui** |
+| `plante-pot-loin.glb` | Diffuse Transmission Plant, Khronos glTF Sample Assets — simplifié à 12 % pour les plans larges | **CC-BY 4.0** | **oui** |
 | `fleurs-vase.glb` | Glass Vase with Flowers, Khronos glTF Sample Assets | **CC0 1.0** | non |
+
+Aucun « idem » dans ce tableau : chaque ligne nomme son œuvre en entier. Une
+abréviation qui renvoie à la ligne du dessus cesse d'être juste le jour où l'on
+réordonne les lignes ou qu'on en copie une ailleurs — et elle cesse de l'être en
+silence, dans le seul document du projet qui ait une portée juridique.
 
 Une version simplifiée reste une œuvre dérivée : elle porte la même licence et
 la même obligation que l'original. C'est un test qui a rattrapé son absence de
@@ -48,8 +53,13 @@ au total après Draco + WebP.
 lui-même**, pas seulement dans ce fichier. Un dépôt n'est pas une distribution
 suffisante — un joueur qui télécharge le jeu doit pouvoir lire l'attribution.
 
-Un écran de crédits accessible depuis le menu principal remplit cette obligation.
-Tant qu'il n'existe pas, ce modèle ne doit pas partir dans une version publique.
+**C'est fait.** L'écran existe depuis T-050 : le lien « Crédits & licences » en
+bas à droite de l'écran de jeu l'ouvre, Échap le referme. Il est bâti à partir
+de `game/js/app/credits.js`, et `tests/js/credits.test.js` relit CE tableau pour
+refuser le jour où une ligne marquée « oui » n'apparaîtrait plus à l'écran.
+
+L'obligation ne repose donc plus sur la vigilance de qui ajoute un fichier —
+c'est ce qui la rend tenable. Le jeu peut partir en version publique.
 
 ## Règle pour les prochains ajouts
 

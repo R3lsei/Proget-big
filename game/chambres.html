@@ -88,6 +88,30 @@
               line-height: 1.45; text-align: center; pointer-events: none;
               opacity: 0; transition: opacity .35s; font-style: italic; }
   #replique.visible { opacity: 1; }
+  /* Écran de crédits. Obligation juridique et non confort : `plante-pot.glb`
+     est en CC-BY 4.0, et cette licence exige que l'attribution accompagne
+     l'œuvre — donc le jeu, pas le dépôt. three.js (MIT) et le modèle de
+     reconnaissance d'objets (Apache 2.0) l'exigent aussi. */
+  #credits { position: fixed; inset: 0; z-index: 40; display: none;
+             background: rgba(6,9,11,.985); color: #d8cfbe; overflow-y: auto;
+             padding: 48px 24px; }
+  #credits.visible { display: block; }
+  #credits-contenu { max-width: 680px; margin: 0 auto; font-size: 14px;
+                     line-height: 1.65; }
+  #credits h2 { color: #d8a33a; font-size: 20px; margin: 0 0 4px; }
+  #credits h3 { color: #9fb0b8; font-size: 12px; letter-spacing: .14em;
+                text-transform: uppercase; margin: 28px 0 10px;
+                border-bottom: 1px solid rgba(159,176,184,.25); padding-bottom: 6px; }
+  #credits .oeuvre { margin-bottom: 14px; }
+  #credits .nom { color: #e8dcc8; }
+  #credits .licence { color: #d8a33a; font-size: 12px; }
+  #credits .note { color: #8d9aa1; font-size: 12px; font-style: italic; }
+  #credits .fermer { margin-top: 32px; color: #8d9aa1; font-size: 12px; }
+  #lien-credits { position: fixed; right: 14px; bottom: 12px; z-index: 20;
+                  color: #8d9aa1; font-size: 12px; cursor: pointer;
+                  background: rgba(8,11,13,.7); padding: 5px 10px;
+                  border-radius: 4px; user-select: none; }
+  #lien-credits:hover { color: #d8a33a; }
   #chargement { position: fixed; inset: 0; display: grid; place-content: center;
                 background: #0b0d0e; color: #9fe8cd; letter-spacing: .04em; }
   #chargement.parti { display: none; }
@@ -107,6 +131,8 @@
 <div id="carton"></div>
 <div id="effort"><div id="effort-barre"></div></div>
 <div id="replique"></div>
+<div id="lien-credits">Crédits &amp; licences</div>
+<div id="credits"><div id="credits-contenu"></div></div>
 
 <div id="scanner">
   <video id="scan-video" autoplay playsinline muted></video>
@@ -208,6 +234,7 @@ setTimeout(function () {
 <script type="module">
 import { demarrer } from './js/app/partie.js';
 import { indiceDe } from './js/gameplay/indices.js';
+import { CREDITS } from './js/app/credits.js';
 
 const canvas = document.getElementById('vue');
 canvas.width = innerWidth; canvas.height = innerHeight;
@@ -262,6 +289,37 @@ indice.addEventListener('mousedown', (e) => {
 // afficher, et c'est tout. Le calcul de la trajectoire, lui, est une fonction
 // pure vérifiée sous Node — c'est le même partage que pour les consignes, et
 // c'est ce qui permet de tester une caméra sans navigateur.
+// ─── Crédits ───────────────────────────────────────────────────────────────
+//
+// Bâti à partir des données du module, jamais recopié ici : un test compare ces
+// données aux fichiers de licences du dépôt et refuse le jour où un modèle à
+// attribution obligatoire manque. Écrire la liste en dur dans la page mettrait
+// cette vérification hors d'atteinte, et l'obligation ne tiendrait plus qu'à la
+// mémoire de qui ajoute le prochain fichier.
+const credits = document.getElementById('credits');
+const lienCredits = document.getElementById('lien-credits');
+document.getElementById('credits-contenu').innerHTML =
+  '<h2>NOVA-7</h2><p>Ce jeu embarque des œuvres de tiers.</p>'
+  + CREDITS.map((lot) => `<h3>${lot.titre}</h3>` + lot.entrees.map((e) =>
+    `<div class="oeuvre"><div class="nom">${e.oeuvre} — ${e.auteur}</div>`
+    + `<div class="licence">${e.licence}</div>`
+    + (e.note ? `<div class="note">${e.note}</div>` : '') + '</div>').join('')).join('')
+  + '<div class="fermer">Échap ou clic pour revenir au jeu.</div>';
+
+const basculerCredits = (ouvert) => {
+  credits.classList.toggle('visible', ouvert);
+  // On rend la souris quand l'écran s'ouvre : lire une liste la souris
+  // capturée est impossible, et le joueur croirait le jeu bloqué.
+  if (ouvert && document.pointerLockElement) document.exitPointerLock();
+};
+lienCredits.addEventListener('mousedown', (e) => {
+  e.stopPropagation(); e.preventDefault(); basculerCredits(true);
+});
+credits.addEventListener('mousedown', () => basculerCredits(false));
+addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && credits.classList.contains('visible')) basculerCredits(false);
+});
+
 const replique = document.getElementById('replique');
 let repliqueVue = null;
 let repliqueJusqua = 0;
