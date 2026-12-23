@@ -179,7 +179,7 @@ test('les sous-conditions composées sont parenthésées', () => {
   // mauvaise direction avec la conviction d'avoir compris.
   const libelleDe = (id) => PROPRIETES[id].libelle.toLowerCase();
   assert.equal(expliquer(AFFORDANCES.brouiller.requiert, libelleDe),
-    'magnétique ou (électronique et communicant)');
+    'attire le métal, bande magnétique ou (électronique et communicant)');
 });
 
 test('une négation unique se dit « pas », une négation multiple « ni… ni »', () => {
@@ -194,6 +194,53 @@ test('on n\'attache rien avec de la nourriture', () => {
   assert.equal(permet('attacher', chercher('laisse').proprietes), true);
 });
 
+test('un coton-tige n\'attache rien, et surtout pas mieux qu\'une corde', () => {
+  // Il était souple, allongé, non comestible — donc éligible — et `favorise:
+  // mince` le plaçait AU-DESSUS de la corde. Sept centimètres de bâtonnet
+  // comme meilleur moyen de lier quelque chose.
+  assert.equal(permet('attacher', chercher('coton-tige').proprietes), false);
+  assert.equal(permet('attacher', chercher('paille').proprietes), false);
+});
+
+test('on ne pêche pas un clou avec un clou', () => {
+  // `magnetique` voulait dire trois choses ; la base l'avait mise sur tout ce
+  // qui est EN fer. « Aimanter » acceptait donc exactement les objets qu'il
+  // sert à attraper.
+  assert.equal(permet('aimanter', chercher('clou').proprietes), false);
+  assert.equal(permet('aimanter', chercher('trombone').proprietes), false);
+  assert.equal(permet('aimanter', chercher('aimant').proprietes), true);
+  assert.equal(permet('aimanter', chercher('enceinte').proprietes), true);
+});
+
+test('un aimant n\'est jamais moins bon qu\'un micro pour aimanter', () => {
+  // `favorise: allonge` classait le microphone premier, parce qu'il est long.
+  const catalogue = ['aimant', 'microphone', 'enceinte'].map((n) => chercher(n));
+  const classement = objetsPour('aimanter', catalogue);
+  const note = (nom) => classement.find((c) => c.entree.nom === nom).qualite;
+  assert.ok(note('aimant') >= note('microphone'));
+});
+
+test('le cuir ne conduit pas le courant', () => {
+  // `conducteur` demande « un métal NU » : une ceinture de cuir et un
+  // parapluie en tissu le portaient quand même, et passaient devant le clou.
+  assert.equal(permet('conduire', chercher('ceinture').proprietes), false);
+  assert.equal(permet('conduire', chercher('parapluie').proprietes), false);
+  assert.equal(permet('conduire', chercher('trombone').proprietes), true);
+});
+
+test('le rail magnétique retient le fer, pas ce qui contient un aimant', () => {
+  // Les deux sens opposés que `magnetique` portait à la fois : le rail veut du
+  // fer, « aimanter » veut un aimant. Aucun objet ne doit satisfaire les deux
+  // par la même propriété.
+  const fer = chercher('clou').proprietes;
+  const haut_parleur = chercher('enceinte').proprietes;
+  const a = (liste, p) => [...liste].includes(p);
+  assert.ok(a(fer, 'ferreux') && !a(fer, 'attire_le_metal'),
+    'un clou est EN fer, il n\'attire rien');
+  assert.ok(a(haut_parleur, 'attire_le_metal') && !a(haut_parleur, 'ferreux'),
+    'une enceinte contient un aimant, elle ne colle pas au rail');
+});
+
 test('l\'explication fonctionne sans table de libellés', () => {
   assert.equal(expliquer({ auMoins: ['a', 'b'] }), 'a ou b');
 });
@@ -202,7 +249,7 @@ test('proprietesCitees descend dans toute la condition', () => {
   assert.deepEqual([...proprietesCitees(AFFORDANCES.eteindre.requiert)].sort(),
     ['contient_liquide', 'inflammable']);
   assert.deepEqual([...proprietesCitees(AFFORDANCES.brouiller.requiert)].sort(),
-    ['communicant', 'electronique', 'magnetique']);
+    ['attire_le_metal', 'bande_magnetique', 'communicant', 'electronique']);
 });
 
 // ─── Confrontation à la base réelle ─────────────────────────────────────────

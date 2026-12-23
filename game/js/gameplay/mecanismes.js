@@ -104,7 +104,7 @@ export const RECEPTACLES = Object.freeze({
   },
   rail_magnetique: {
     libelle: 'Rail magnétique',
-    accepte: 'magnetique',
+    accepte: 'ferreux',
     refuseLeJoueur: true,
     indice: 'Le rail retient ce que le métal attire.',
   },

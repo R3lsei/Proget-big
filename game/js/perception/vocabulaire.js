@@ -32,7 +32,7 @@
  *   - RETIRER ou RENOMMER        → incrémenter le majeur, écrire une migration
  *   - corriger un libellé/critère → incrémenter le correctif
  */
-export const VERSION = '1.0.0';
+export const VERSION = '2.0.0';
 
 /**
  * Gèle un objet et tout ce qu'il contient.
@@ -112,6 +112,11 @@ export const PROPRIETES = gelerEnProfondeur({
     libelle: 'Plat',
     critere: 'Présente-t-il une grande surface plane et régulière ?',
   },
+  lien: {
+    famille: 'forme',
+    libelle: 'Lien',
+    critere: 'Peut-on en faire le tour d\'un objet et le nouer ?',
+  },
 
   // ── Matière et solidité ───────────────────────────────────────────────────
   rigide: {
@@ -122,7 +127,18 @@ export const PROPRIETES = gelerEnProfondeur({
   souple: {
     famille: 'matiere',
     libelle: 'Souple',
-    critere: 'Se plie-t-il ou s\'enroule-t-il sans se rompre ?',
+    // ─── Un critère ne pose QU'UNE question ──────────────────────────────
+    //
+    // Il disait « Se plie-t-il OU s'enroule-t-il sans se rompre ? ». Ce sont
+    // deux exigences très différentes — un coton-tige se plie un peu, il ne
+    // s'enroule pas — et celui qui étiquette un objet choisit la moitié qui
+    // l'arrange. C'est ainsi qu'un coton-tige est devenu « souple », donc
+    // éligible à « attacher », donc classé au-dessus d'une corde.
+    //
+    // On garde la question faible, celle que les cent quarante-deux objets
+    // déjà étiquetés ont vraiment reçue. Ce qu'« attacher » demandait
+    // réellement — faire le tour et nouer — a sa propre propriété : `lien`.
+    critere: 'Se plie-t-il sans se rompre ?',
   },
   cassant: {
     famille: 'matiere',
@@ -138,6 +154,11 @@ export const PROPRIETES = gelerEnProfondeur({
     famille: 'matiere',
     libelle: 'Conducteur',
     critere: 'Est-il fait d\'un métal nu capable de laisser passer le courant ?',
+  },
+  ferreux: {
+    famille: 'matiere',
+    libelle: 'En fer',
+    critere: 'Un aimant s\'y colle-t-il ?',
   },
   inflammable: {
     famille: 'matiere',
@@ -193,10 +214,30 @@ export const PROPRIETES = gelerEnProfondeur({
     libelle: 'Mesure le temps',
     critere: 'Affiche-t-il l\'heure ou une durée écoulée ?',
   },
-  magnetique: {
+  // ─── « Magnétique » disait TROIS choses à la fois ─────────────────────────
+  //
+  // Son critère demandait « Attire-t-il le métal, ou porte-t-il une bande
+  // magnétique ? » — déjà deux questions. Et la base s'en servait pour une
+  // troisième : être EN fer, donc attiré PAR un aimant. Soixante-trois objets
+  // la portaient, dont le clou, le trombone et la chaîne.
+  //
+  // Les conséquences étaient exactement opposées selon le lecteur. « Aimanter »
+  // veut dire « attirer une pièce métallique hors d'atteinte » : il acceptait
+  // le clou, c'est-à-dire qu'on pouvait aimanter un clou AVEC un clou. Le rail
+  // magnétique, lui, veut du fer, et acceptait l'enceinte. Une seule propriété
+  // répondait oui aux deux, dans des sens contraires.
+  //
+  // Trois faits, trois propriétés. Chacune a un consommateur réel : sans quoi
+  // on inventerait du vocabulaire pour le plaisir de la symétrie.
+  attire_le_metal: {
     famille: 'fonction',
-    libelle: 'Magnétique',
-    critere: 'Attire-t-il le métal, ou porte-t-il une bande magnétique ?',
+    libelle: 'Attire le métal',
+    critere: 'Contient-il un aimant assez fort pour attirer un objet en fer ?',
+  },
+  bande_magnetique: {
+    famille: 'fonction',
+    libelle: 'Bande magnétique',
+    critere: 'Porte-t-il une bande magnétique à glisser dans un lecteur ?',
   },
   reflechissant: {
     famille: 'fonction',

@@ -755,12 +755,15 @@ const REFECTOIRE = {
  *
  * ─── Pourquoi RENVOYER et pas un sixième verbe au hasard ────────────────────
  *
- * J'ai mesuré les verbes restants avant de choisir, et la plupart ne sont pas
- * réglés : « attacher » classe un coton-tige au-dessus d'une corde parce qu'il
- * favorise `mince` ; « conduire » place une ceinture en cuir devant un clou
- * parce qu'il favorise `souple` ; « aimanter » exige `magnetique`, que la base
- * a posé sur tout ce qui EST ATTIRÉ par un aimant — un clou, un trombone — là
- * où le critère dit « attire-t-il le métal ».
+ * J'ai mesuré les verbes restants avant de choisir, et trois ne tenaient pas :
+ * « attacher » classait un coton-tige au-dessus d'une corde, « conduire »
+ * plaçait une ceinture en cuir devant un clou, et « aimanter » acceptait le
+ * clou lui-même — on pouvait en pêcher un avec un autre.
+ *
+ * Ils sont corrigés depuis (vocabulaire 2.0.0). Aucun des trois n'était un
+ * problème de dosage : dans les trois cas, les DONNÉES contredisaient le
+ * critère écrit de la propriété, ou le critère posait deux questions d'un
+ * coup. Un test refuse désormais tout critère qui en pose plus d'une.
  *
  * RENVOYER, lui, est juste, et je l'ai vérifié sur ses vingt-six objets :
  * miroir, téléphone, lunettes à 1,1 s ; aluminium, verre, écran à 5,5 ;

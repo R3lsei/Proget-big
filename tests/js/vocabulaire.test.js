@@ -116,19 +116,56 @@ test('aucun critère n\'est dupliqué', () => {
   }
 });
 
+test('aucun critère ne pose deux questions', () => {
+  // ─── Le test qui aurait évité toute cette reprise ─────────────────────────
+  //
+  // « Magnétique » demandait « Attire-t-il le métal, OU porte-t-il une bande
+  // magnétique ? ». Deux questions sous un seul nom : celui qui étiquette un
+  // objet répond oui s'il peut répondre oui à L'UNE des deux, et celui qui lit
+  // la propriété croit avoir la réponse à CELLE QUI L'INTÉRESSE. La base y a
+  // même rangé une troisième idée — être en fer — si bien qu'« aimanter »
+  // acceptait le clou : on pouvait pêcher un clou avec un clou.
+  //
+  // « Souple » disait « Se plie-t-il OU s'enroule-t-il sans se rompre ? ». Un
+  // coton-tige se plie un peu et ne s'enroule pas ; il a reçu la propriété,
+  // donc le droit d'attacher, et il est passé devant la corde.
+  //
+  // Une propriété vaut ce que vaut sa question. Deux questions, deux
+  // propriétés — sinon la contradiction ne se voit nulle part : elle se lit
+  // dans les deux sens, et chaque lecteur a raison.
+  //
+  // L'inversion du sujet (« -t-il », « peut-on ») marque une question posée.
+  // Plus d'une dans un critère, c'est plus d'une question. Les « ou » qui
+  // énumèrent des exemples — « comme une tige ou un manche » — n'en portent
+  // aucune et passent sans encombre, ce qui est exactement voulu.
+  const INTERROGATION = /-t-(?:il|elle)|-il\b|-elle\b|-on\b/g;
+  for (const id of IDS) {
+    const critere = PROPRIETES[id].critere;
+    const posees = (critere.match(INTERROGATION) ?? []).length;
+    assert.equal(posees, 1,
+      `« ${id} » pose ${posees} questions : ${critere}`);
+  }
+});
+
 // ─── Empreinte : la liste exacte ────────────────────────────────────────────
 
-test('le vocabulaire correspond exactement à la version 1.0.0', () => {
+test('le vocabulaire correspond exactement à la version 2.0.0', () => {
   // Ce test DOIT échouer quand on touche au vocabulaire. Son rôle est d'obliger
   // à mettre à jour VERSION et à se demander si une migration est nécessaire.
-  assert.equal(VERSION, '1.0.0');
+  //
+  // 2.0.0, et non 1.1.0 : `magnetique` a été SUPPRIMÉE, pas seulement complétée.
+  // Migration nécessaire ? Non : rien ne persiste une liste de propriétés — ni
+  // localStorage, ni fichier de sauvegarde. La base est dans le dépôt et a été
+  // migrée d'un bloc. Si une sauvegarde existait un jour, c'est ce test qui
+  // forcerait à se poser la question.
+  assert.equal(VERSION, '2.0.0');
   assert.deepEqual([...IDS], [
-    'tranchant', 'pointu', 'allonge', 'mince', 'creux', 'plat',
-    'rigide', 'souple', 'cassant', 'absorbant', 'conducteur', 'inflammable',
-    'isolant_thermique',
+    'tranchant', 'pointu', 'allonge', 'mince', 'creux', 'plat', 'lien',
+    'rigide', 'souple', 'cassant', 'absorbant', 'conducteur', 'ferreux',
+    'inflammable', 'isolant_thermique',
     'lourd', 'leger', 'tenable_une_main',
     'electronique', 'alimente', 'communicant', 'programmable', 'mesure_temps',
-    'magnetique', 'reflechissant',
+    'attire_le_metal', 'bande_magnetique', 'reflechissant',
     'contient_liquide', 'porte_texte',
     'comestible', 'appetissant_animal',
     'emet_lumiere', 'emet_son', 'odorant',

@@ -173,7 +173,7 @@ const GABARIT_MAX = 0.34;
  */
 function teintePour(proprietes) {
   const a = (p) => proprietes.includes(p);
-  if (a('conducteur') || a('magnetique')) return 'metal';
+  if (a('conducteur') || a('ferreux')) return 'metal';
   if (a('porte_texte') && a('plat')) return 'papier';
   if (a('souple') || a('absorbant')) return 'tissu';
   if (a('contient_liquide') || a('creux')) return 'plastique';

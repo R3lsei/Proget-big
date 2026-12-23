@@ -82,7 +82,13 @@ export const AFFORDANCES = Object.freeze({
   brouiller: {
     libelle: 'Brouiller',
     resume: 'leurrer un capteur ou un lecteur',
-    requiert: { auMoins: ['magnetique', { toutes: ['electronique', 'communicant'] }] },
+    // Leurrer un lecteur demande un champ ou une piste : un aimant devant un
+    // contact, une bande magnétique dans la fente. Une fourchette, elle, n'a
+    // jamais trompé personne — et elle passait, au titre du même mot.
+    requiert: { auMoins: [
+      'attire_le_metal', 'bande_magnetique',
+      { toutes: ['electronique', 'communicant'] },
+    ] },
     favorise: ['alimente', 'tenable_une_main'],
   },
   eclairer: {
@@ -144,8 +150,15 @@ export const AFFORDANCES = Object.freeze({
   aimanter: {
     libelle: 'Aimanter',
     resume: 'attirer une pièce métallique hors d\'atteinte',
-    requiert: 'magnetique',
-    favorise: ['allonge', 'tenable_une_main'],
+    // `attire_le_metal`, et non plus `magnetique` : le clou était magnétique au
+    // sens de la base — en fer — et satisfaisait donc le verbe qui sert à
+    // l'attraper. On ne pêche pas un clou avec un clou.
+    requiert: 'attire_le_metal',
+    // `allonge` est tombé : il classait le MICROPHONE au-dessus de l'aimant,
+    // parce qu'un micro est long et qu'un aimant ne l'est pas. Ce qui compte
+    // pour pêcher une pièce hors d'atteinte, c'est de tenir l'outil — les
+    // écouteurs, qu'on ne tient pas fermement, restent à moitié de qualité.
+    favorise: ['tenable_une_main'],
   },
   refleter: {
     libelle: 'Réfléchir',
@@ -156,11 +169,24 @@ export const AFFORDANCES = Object.freeze({
   attacher: {
     libelle: 'Attacher',
     resume: 'lier, bloquer, descendre le long de quelque chose',
-    // `sans: comestible` écarte la banane et la saucisse, souples et allongées
-    // mais qui ne lient rien. Exiger `mince` à la place aurait écarté la corde,
-    // qui est la solution la plus évidente de toutes.
-    requiert: { toutes: ['souple', 'allonge', { sans: ['comestible'] }] },
-    favorise: ['mince'],
+    // ─── Trois réglages pour contourner la question qu'il fallait poser ──────
+    //
+    // C'était « souple ET allongé, SAUF comestible », et l'exception disait
+    // tout : il fallait écarter la banane et la saucisse une par une parce que
+    // la règle ne parlait pas de ce qu'elle visait. Le coton-tige, lui, est
+    // passé — souple, allongé, non comestible — et `favorise: mince` le classait
+    // AU-DESSUS de la corde. Sept centimètres de bâtonnet comme meilleur moyen
+    // de lier quelque chose.
+    //
+    // La question était simplement ailleurs : peut-on en faire le tour et le
+    // nouer ? Une fois posée, l'exception sur le comestible disparaît d'elle-
+    // même — bon signe qu'on tient le bon concept et non un rustinage de plus.
+    requiert: 'lien',
+    // VIDE, et c'est délibéré : la qualité vaut alors 1 pour tous. Aucune
+    // propriété du vocabulaire ne sépare une bonne attache d'une mauvaise — ni
+    // la longueur ni la résistance n'existent. En choisir une au hasard pour
+    // remplir la case est EXACTEMENT ce qui a produit le coton-tige.
+    favorise: [],
   },
   contenir: {
     libelle: 'Transporter',
