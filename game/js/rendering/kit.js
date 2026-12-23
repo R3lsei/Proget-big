@@ -1173,6 +1173,30 @@ export function panneauConsigne(page) {
  * unie plutôt que de lever, pour que les tests puissent bâtir une chambre
  * entière sans WebGL ni DOM.
  */
+/**
+ * Dégradé vertical d'opacité pour les flammes : opaque en bas, nul en haut.
+ *
+ * Même règle que `texteEnTexture` juste en dessous, et pour la même raison :
+ * sous Node, `document` n'existe pas, et les tests bâtissent des chambres
+ * ENTIÈRES sans DOM ni WebGL pour prouver qu'elles se tiennent. Un appel direct
+ * à `createElement` dans le kit casse quatre tests qui n'ont rien à voir avec le
+ * feu — ils bâtissent la salle, c'est tout. On renvoie donc une texture unie
+ * hors navigateur : rien ne s'affiche de toute façon.
+ */
+function degradeDeFlamme() {
+  if (typeof document === 'undefined') {
+    return new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  }
+  const toile = document.createElement('canvas');
+  toile.width = 4; toile.height = 16;
+  const c = toile.getContext('2d');
+  const d = c.createLinearGradient(0, 16, 0, 0);
+  d.addColorStop(0, '#ffffff'); d.addColorStop(0.35, '#d0d0d0');
+  d.addColorStop(0.72, '#3a3a3a'); d.addColorStop(1, '#000000');
+  c.fillStyle = d; c.fillRect(0, 0, 4, 16);
+  return new THREE.CanvasTexture(toile);
+}
+
 function texteEnTexture(page, rapport) {
   if (typeof document === 'undefined') {
     return new THREE.DataTexture(new Uint8Array([30, 34, 36, 255]), 1, 1);
@@ -1663,6 +1687,96 @@ export function obstacle({
     lisere.position.set(0, 0.665, 0.085);
     groupe.add(lisere);
     groupe.userData.ceder = () => {};
+    return groupe;
+  }
+
+  // ─── Un feu n'est pas un panneau non plus ────────────────────────────────
+  //
+  // C'est le premier obstacle du jeu qui ne soit pas un objet : rien à forcer,
+  // rien à briser, une chose VIVANTE qui occupe le passage. Elle doit donc
+  // bouger, et c'est la seule raison pour laquelle le jeu a besoin d'une
+  // animation par image — tout le reste du décor est fixe et s'en porte bien.
+  //
+  // Sept langues de flamme, en cônes additifs. Pas de particules : un système
+  // de particules coûte un buffer qu'on remonte à chaque image, pour un feu
+  // qu'on regarde cinq secondes et toujours de face. Sept cônes déphasés, qu'on
+  // étire et qu'on vrille, donnent la même lecture à un centième du prix.
+  //
+  // `depthWrite: false` est obligatoire : des flammes additives qui écrivent
+  // dans le tampon de profondeur se découpent mutuellement en polygones nets,
+  // et le feu devient un origami.
+  if (type === 'feu') {
+    // ─── Le dégradé est ce qui fait la différence entre un feu et un triangle
+    //
+    // Première version : des cônes additifs pleins. Vérifié en jeu, et le
+    // verdict était net — un cône vu de face EST un triangle, et sept triangles
+    // orange empilés font un origami, pas une flamme. La lueur portée sur le mur
+    // était juste ; la forme ne l'était pas.
+    //
+    // Un dégradé vertical en carte d'opacité supprime l'arête : la flamme est
+    // dense en bas, s'évanouit en haut, et ses bords n'existent plus. Seize
+    // pixels de haut suffisent — c'est du flou, il n'y a rien à y voir de près.
+    const fondu = degradeDeFlamme();
+
+    // 0xff8a2e et non 0xffc46b : en additif, treize cônes qui se recouvrent
+    // ADDITIONNENT leur couleur, et un orange clair empilé quatre fois donne du
+    // blanc. Vérifié en jeu — le cœur du feu était une tache blanche, et les
+    // seules formes encore lisibles étaient les arêtes des cônes. On part donc
+    // d'un orange profond, et c'est l'empilement qui fabrique la chaleur.
+    const coeur = new THREE.MeshBasicMaterial({
+      color: 0xff8a2e, transparent: true, opacity: 0.6, alphaMap: fondu,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const halo = new THREE.MeshBasicMaterial({
+      color: 0xd93a10, transparent: true, opacity: 0.4, alphaMap: fondu,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const flammes = [];
+    for (let i = 0; i < 13; i++) {
+      const interieure = i % 3 !== 0;
+      const h = hauteur * (interieure ? 0.72 : 0.46) * (0.66 + (i % 4) * 0.13);
+      const r = largeur * (interieure ? 0.062 : 0.1);
+      const flamme = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6, 1, true),
+        interieure ? coeur : halo);
+      flamme.position.set(
+        ((i * 5) % 13 / 12 - 0.5) * largeur * 0.78, h / 2,
+        ((i * 7) % 5 / 4 - 0.5) * 0.34);
+      flamme.userData.base = { y: h / 2, h, phase: i * 1.37 };
+      flammes.push(flamme);
+      groupe.add(flamme);
+    }
+    // Une braise au sol : sans elle, les flammes flottent au-dessus du carrelage.
+    const braise = new THREE.Mesh(
+      new THREE.CircleGeometry(largeur * 0.46, 16).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x6b1f08, transparent: true, opacity: 0.85 }));
+    braise.position.y = 0.012;
+    groupe.add(braise);
+
+    const lueur = new THREE.PointLight(0xff7a2a, 2.6, 7.4, 2);
+    lueur.position.y = hauteur * 0.42;
+    groupe.add(lueur);
+
+    let vigueur = 1;
+    groupe.userData.animer = (temps) => {
+      for (const f of flammes) {
+        const { y, h, phase } = f.userData.base;
+        const bat = 0.78 + 0.22 * Math.sin(temps * 7.3 + phase)
+          + 0.12 * Math.sin(temps * 17.1 + phase * 2.3);
+        f.scale.set(1 + (bat - 1) * 0.3, bat * vigueur, 1 + (bat - 1) * 0.3);
+        f.position.y = y * bat * vigueur;
+        f.rotation.z = Math.sin(temps * 3.1 + phase) * 0.17;
+        f.visible = vigueur > 0.02;
+        void h;
+      }
+      lueur.intensity = (2.6 + Math.sin(temps * 11.7) * 0.5) * vigueur;
+      lueur.visible = vigueur > 0.02;
+      braise.material.opacity = 0.85 * (0.35 + 0.65 * vigueur);
+    };
+    // Céder, pour un feu, c'est MOURIR, pas s'écarter. La braise reste au sol :
+    // le joueur doit pouvoir voir où le feu était, sans quoi la salle vaincue
+    // ressemble à une salle où il ne s'est rien passé.
+    groupe.userData.ceder = (p) => { vigueur = 1 - Math.min(1, Math.max(0, p)); };
+    groupe.userData.animer(0);
     return groupe;
   }
 

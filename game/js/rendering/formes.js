@@ -104,6 +104,24 @@ export const SILHOUETTES = Object.freeze({
     { forme: 'cylindre', taille: [0.028, 0.07, 0.028], position: [0, 0.335, 0], teinte: 'metal_sombre' },
     { forme: 'boite', taille: [0.10, 0.02, 0.02], position: [0.05, 0.355, 0], teinte: 'metal_sombre' },
   ],
+  // Une canette : un cylindre, un léger rétreint en haut, un opercule. Le
+  // rétreint est ce qui la distingue d'une boîte de conserve — sans lui, le
+  // joueur voit une conserve et ne pense pas « il y a du liquide dedans ».
+  canette: [
+    { forme: 'cylindre', taille: [0.066, 0.105, 0.066], position: [0, 0.055, 0], teinte: 'metal' },
+    { forme: 'cylindre', taille: [0.054, 0.014, 0.054], position: [0, 0.114, 0], teinte: 'metal' },
+    { forme: 'cylindre', taille: [0.058, 0.006, 0.058], position: [0, 0.123, 0], teinte: 'metal_sombre' },
+  ],
+  // Un bidon d'huile : corps trapu, bouchon décentré, poignée moulée. Il doit se
+  // lire comme un contenant de LIQUIDE au premier coup d'œil — c'est tout
+  // l'intérêt du leurre. S'il ne ressemblait pas à une solution, le refuser
+  // n'apprendrait rien.
+  huile: [
+    { forme: 'boite', taille: [0.13, 0.2, 0.09], position: [0, 0.1, 0], teinte: 'plastique' },
+    { forme: 'cylindre', taille: [0.042, 0.05, 0.042], position: [0.035, 0.222, 0], teinte: 'metal_sombre' },
+    { forme: 'boite', taille: [0.022, 0.07, 0.055], position: [-0.072, 0.15, 0], teinte: 'plastique' },
+    { forme: 'boite', taille: [0.1, 0.055, 0.004], position: [0, 0.1, 0.047], teinte: 'papier' },
+  ],
   // Un trombone : un fil plat replié deux fois sur lui-même. Trois barres et
   // deux coudes suffisent — ce qu'on reconnaît d'un trombone, c'est sa boucle
   // allongée, pas le détail de sa courbure. Il est minuscule, et c'est voulu :

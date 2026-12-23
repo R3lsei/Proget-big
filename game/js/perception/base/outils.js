@@ -48,7 +48,17 @@ export const OUTILS = {
   'briquet':            { a: 'un',  p: ['rigide', 'leger', 'inflammable', 'emet_lumiere', 'tenable_une_main', 'contient_liquide'] },
   'allumette':          { a: 'une', p: ['rigide', 'mince', 'allonge', 'inflammable', 'emet_lumiere', 'leger'] },
   'bougie':             { a: 'une', p: ['rigide', 'allonge', 'inflammable', 'emet_lumiere', 'odorant', 'tenable_une_main'] },
-  'extincteur':         { a: 'un',  p: ['rigide', 'lourd', 'creux', 'porte_texte', 'emet_son'] },
+  // `contient_liquide` manquait, et l'extincteur était donc INCAPABLE d'éteindre
+  // un feu. C'est le défaut que le catalogue des affordances dit lui-même vouloir
+  // éviter — « une solution qui a l'air juste et qui échoue, le pire des
+  // retours ». Aucun joueur montrant un extincteur à sa caméra n'accepterait
+  // qu'on lui réponde que ça ne convient pas.
+  //
+  // Un extincteur à poudre n'en contient pas, au sens strict ; un extincteur à
+  // eau ou à mousse, si. La propriété décrit ce que le joueur attend de l'objet,
+  // et non la chimie de son agent : c'est le même principe que partout ailleurs
+  // dans cette base.
+  'extincteur':         { a: 'un',  p: ['rigide', 'lourd', 'creux', 'contient_liquide', 'porte_texte', 'emet_son'] },
   'aimant':             { a: 'un',  p: ['rigide', 'magnetique', 'conducteur', 'tenable_une_main', 'leger'] },
   'pile':               { a: 'une', p: ['rigide', 'creux', 'alimente', 'conducteur', 'porte_texte', 'leger', 'tenable_une_main'] },
   'batterie externe':   { a: 'une', p: ['rigide', 'plat', 'electronique', 'alimente', 'porte_texte', 'tenable_une_main'], syn: ['powerbank'] },

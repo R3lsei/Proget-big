@@ -129,6 +129,26 @@ export const REPLIQUES = Object.freeze({
       texte: 'Le cadenas a lâché. Prends ce qu\'il y a dedans.',
     },
   ],
+
+  c05_refectoire: [
+    {
+      id: 'ref_1',
+      quand: () => true,
+      texte: 'Le réfectoire. Quelqu\'un a laissé quelque chose brûler, et '
+        + 'personne n\'est venu. Ça fait longtemps que personne ne vient.',
+    },
+    {
+      id: 'ref_2',
+      quand: (f) => f.secondes > 16,
+      texte: 'Noie-le. Et surtout, ne va pas chercher le bidon : ce qui brûle '
+        + 'ne s\'éteint pas avec ce qui brûle.',
+    },
+    {
+      id: 'ref_3',
+      quand: (f) => f.vaincues.has('feu'),
+      texte: 'C\'est éteint. Passe pendant que les braises refroidissent.',
+    },
+  ],
 });
 
 /**

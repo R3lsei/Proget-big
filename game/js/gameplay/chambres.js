@@ -608,7 +608,83 @@ const BLOC = {
   notes: {},
 };
 
-export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE, BLOC]);
+/**
+ * SALLE 5 — Réfectoire.
+ *
+ * ─── Le premier obstacle VIVANT ────────────────────────────────────────────
+ *
+ * Quatre salles durant, tout ce qui barrait la route était inerte : des liens,
+ * une barre, un capot, un cadenas. Un feu n'attend pas qu'on le force, il
+ * occupe. C'est la seule raison pour laquelle le jeu a eu besoin d'une
+ * animation par image — et la différence se lit immédiatement, avant même de
+ * savoir quoi faire.
+ *
+ * ─── Le leurre, qui est le vrai sujet de la salle ───────────────────────────
+ *
+ * Il y a un bidon d'huile sur une desserte. Il contient un liquide, il a l'air
+ * d'une solution, et il est INFLAMMABLE. Le catalogue des affordances exclut
+ * l'huile et l'alcool depuis le premier jour, en expliquant pourquoi : les
+ * accepter donnerait « une solution qui a l'air juste et qui échoue, le pire
+ * des retours ».
+ *
+ * Mais les refuser en SILENCE est à peine mieux. Le joueur pose un bidon
+ * devant un feu, rien ne se passe, et il en conclut que le jeu n'a pas
+ * compris. L'épreuve dit donc pourquoi — « c'est inflammable, ça le
+ * nourrirait » — et c'est la première fois que le joueur apprend quelque chose
+ * de vrai en échange d'une erreur. Toutes les salles d'avant ne savaient que
+ * répondre « non ».
+ *
+ * ─── Ce que la salle laisse pour s'en sortir ────────────────────────────────
+ *
+ * Une canette tiède, oubliée sur une table : 5,5 secondes à vider sur un
+ * départ de feu. C'est ridicule, et c'est exactement l'effet voulu. Un
+ * extincteur montré à la caméra règle la question en une seconde — et
+ * l'extincteur est le seul objet du jeu dont l'évidence soit totale : tout le
+ * monde sait à quoi il sert, personne n'a besoin qu'on le lui explique.
+ */
+const REFECTOIRE = {
+  id: 'c05_refectoire',
+  titre: 'Réfectoire',
+  etat: 'envahi',
+  taille: { largeur: 11, profondeur: 9 },
+  verriere: 'nord',
+
+  objets: ['canette', 'huile', 'éponge'],
+  poses: {
+    canette: { x: -2.9, z: 1.4 },
+    // Bien en vue, et à l'opposé : le joueur doit le voir AVANT la canette,
+    // sinon le refus instructif n'arrive jamais et la salle perd son sujet.
+    huile: { x: 3.1, z: -1.2 },
+    'éponge': { x: 1.2, z: 2.9 },
+  },
+
+  epreuves: [{
+    id: 'feu',
+    affordance: 'eteindre',
+    libelle: 'Départ de feu',
+    type: 'feu',
+    // `aggrave` ne double pas `requiert` : l'affordance REFUSE déjà
+    // l'inflammable, et la salle ne change donc rien à ce qui marche. Ce champ
+    // ne sert qu'à ce que le refus soit MOTIVÉ plutôt que muet.
+    aggrave: 'inflammable',
+    mur: 'sud', long: 0,
+    largeur: 2.0, hauteur: 1.7,
+  }],
+
+  sortie: { toutes: ['feu'] },
+  porte: { mur: 'sud', ouverture: 2.2 },
+
+  consigne: {
+    titre: 'Réfectoire — consignes de sécurité',
+    corps: 'En cas de départ de feu : NOYER. Ne jamais approcher de solvant, '
+      + 'd\'huile ni d\'alcool d\'un foyer.',
+    rappel: 'Approchez-vous avec de quoi noyer le feu et maintenez E. '
+      + 'Tout ce qui contient du liquide ne convient pas.',
+  },
+  notes: {},
+};
+
+export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE, BLOC, REFECTOIRE]);
 
 /**
  * Tous les faits qu'une salle peut produire.

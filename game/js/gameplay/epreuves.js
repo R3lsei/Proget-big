@@ -125,6 +125,22 @@ export function messageDe(epreuve, porte) {
       ? `E — ${epreuve.recours} (ça va être très long)`
       : `${epreuve.libelle} — il faudrait de quoi ${verbe.toLowerCase()}.`;
   }
+  // ─── Le refus qui ENSEIGNE ────────────────────────────────────────────────
+  //
+  // Jusqu'ici, un objet inutile ne faisait rien, et le message disait seulement
+  // « n'y fera rien ». C'est suffisant tant qu'il s'agit d'un objet qui ne sert
+  // à rien ; ça ne l'est plus pour un objet qui serait NUISIBLE.
+  //
+  // Le catalogue des affordances l'avait écrit en toutes lettres pour ce verbe :
+  // l'huile et l'alcool sont exclus parce qu'ils aggravent un incendie, et les
+  // accepter donnerait « une solution qui a l'air juste et qui échoue — le pire
+  // des retours ». Les refuser en silence est à peine mieux : le joueur
+  // apporte un bidon devant un feu, rien ne se passe, et il en conclut que le
+  // jeu n'a pas compris. L'épreuve dit donc POURQUOI, et le joueur apprend
+  // quelque chose de vrai en échange de son erreur.
+  if (epreuve.aggrave && porte.proprietes?.includes(epreuve.aggrave)) {
+    return `${epreuve.libelle} — ${porte.nom} est ${epreuve.aggrave}. Ça le nourrirait.`;
+  }
   const duree = dureeDe(epreuve, porte.proprietes);
   if (duree === Infinity) {
     return `${epreuve.libelle} — ${porte.nom} n'y fera rien. Il faut de quoi ${verbe.toLowerCase()}.`;

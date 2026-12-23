@@ -991,6 +991,13 @@ export function demarrer(canvas, indexChambre = 0) {
     const secondes = maintenant / 1000;
     exterieur.animer(secondes);
 
+    // Les épreuves qui bougent — le feu, pour l'instant. Sur l'horloge du
+    // navigateur comme le ciel, et non sur le pas de simulation : une flamme
+    // est de l'ambiance, et rien du gameplay ne doit dépendre de sa phase.
+    for (const epreuve of bati.epreuves.values()) {
+      epreuve.groupe?.userData?.animer?.(secondes);
+    }
+
     // L'éclairage vacille. Tout le circuit ensemble : une baisse de tension
     // touche la ligne entière, et des tubes clignotant chacun de son côté se
     // liraient comme un effet plutôt que comme une panne.

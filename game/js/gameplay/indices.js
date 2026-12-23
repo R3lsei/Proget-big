@@ -154,6 +154,20 @@ const PARCOURS = Object.freeze({
       texte: 'La plaque est enfoncée. La porte est ouverte.',
     },
   ],
+
+  c05_refectoire: [
+    {
+      quand: (f) => f.has('feu'),
+      texte: 'Le feu barre la sortie. Il faut le NOYER : approchez-vous avec '
+        + 'quelque chose qui contient du liquide, et maintenez E. '
+        + 'Attention — le bidon d\'huile en contient aussi, et il est '
+        + 'inflammable : il nourrirait le feu au lieu de l\'éteindre.',
+    },
+    {
+      quand: () => false,
+      texte: 'Le feu est éteint. La sortie est dégagée.',
+    },
+  ],
 });
 
 /**
