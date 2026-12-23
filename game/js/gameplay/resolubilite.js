@@ -262,6 +262,13 @@ export function verifierSalle(salle, chercher) {
   const instances = [
     ...Object.keys(salle.receptacles ?? {}),
     ...Object.keys(salle.terminaux ?? {}),
+    // Les épreuves SANS recours en font partie : une sortie qui en nomme une
+    // n'avait aucune combinaison capable de la satisfaire, et la salle était
+    // déclarée infinissable alors qu'un tournevis posé par terre en venait à
+    // bout. Celles À recours sont déjà aplaties en condition toujours vraie —
+    // les compter ici en ferait des mécanismes dont il faudrait prouver qu'un
+    // objet les active, ce qu'elles n'exigent justement pas.
+    ...(salle.epreuves ?? []).filter((e) => !e.recours).map((e) => e.id),
   ].filter((i) => atteintes.has(zoneDe(salle, i)));
 
   // Seuls les objets des zones atteintes servent de solution. Un objet enfermé

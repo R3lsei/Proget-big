@@ -104,6 +104,17 @@ export const SILHOUETTES = Object.freeze({
     { forme: 'cylindre', taille: [0.028, 0.07, 0.028], position: [0, 0.335, 0], teinte: 'metal_sombre' },
     { forme: 'boite', taille: [0.10, 0.02, 0.02], position: [0.05, 0.355, 0], teinte: 'metal_sombre' },
   ],
+  // Une chaîne ne se dessine pas maillon par maillon — trente maillons pour un
+  // objet qu'on regarde deux secondes, c'est payer une géométrie qu'on ne verra
+  // jamais. Ce qu'il faut rendre, c'est la SILHOUETTE : un tas lové, bas, large,
+  // et qui s'affaisse. Trois boucles décalées suffisent à le dire, et l'œil
+  // complète le reste parce qu'il sait déjà à quoi ressemble une chaîne par
+  // terre.
+  'chaîne': [
+    { forme: 'tore', taille: [0.21, 0.05, 0.21], position: [0, 0.025, 0], teinte: 'metal_sombre' },
+    { forme: 'tore', taille: [0.17, 0.046, 0.17], position: [0.028, 0.052, 0.018], teinte: 'metal_sombre' },
+    { forme: 'tore', taille: [0.13, 0.042, 0.13], position: [-0.022, 0.076, -0.015], teinte: 'metal_sombre' },
+  ],
   'téléphone': [
     { forme: 'boite', taille: [0.072, 0.008, 0.146], position: [0, 0.004, 0], teinte: 'metal_sombre' },
     { forme: 'boite', taille: [0.062, 0.002, 0.132], position: [0, 0.009, 0], teinte: 'verre' },

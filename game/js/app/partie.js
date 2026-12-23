@@ -56,6 +56,15 @@ import * as son from './son.js';
 /** Distance à laquelle on peut agir sur une épreuve, en mètres. */
 const PORTEE_EPREUVE = 2.0;
 
+/**
+ * Écart de hauteur toléré entre le joueur et le pied d'une épreuve, en mètres.
+ *
+ * Un peu plus d'un étage de jambe : assez pour qu'un obstacle posé sur une
+ * marche reste manipulable, trop peu pour en atteindre un depuis le niveau du
+ * dessous.
+ */
+const MARGE_HAUTEUR_EPREUVE = 1.2;
+
 /** Distance à laquelle on peut lire l'étiquette d'un terminal, en mètres. */
 const PORTEE_LECTURE = 2.6;
 
@@ -434,6 +443,12 @@ export function demarrer(canvas, indexChambre = 0) {
     let distanceMin = PORTEE_EPREUVE;
     for (const [, e] of bati.epreuves ?? []) {
       if (e.vaincue) continue;
+      // La HAUTEUR compte autant que la distance au sol. Un obstacle en
+      // mezzanine serait sinon à portée depuis le rez-de-chaussée, et l'on
+      // viendrait à bout d'une grille d'étage en restant dessous — exactement
+      // le défaut qu'avait la porte surélevée de la halle avant qu'`aFranchi`
+      // ne regarde la hauteur.
+      if (Math.abs(joueur.y - (e.y ?? 0)) > MARGE_HAUTEUR_EPREUVE) continue;
       const d = Math.hypot(joueur.x - e.x, joueur.z - e.z);
       if (d < distanceMin) { distanceMin = d; meilleure = e; }
     }

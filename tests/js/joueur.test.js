@@ -300,7 +300,18 @@ test('la serre exige deux objets distincts ET la passerelle', () => {
 
   enclenches = enclencher(enclenches, 'boitier');
   simuler(joueur, objets, bati, 0.3);
-  assert.equal(ouverte(), true, 'la chaîne complète n\'ouvre pas la sortie');
+  assert.equal(ouverte(), false,
+    'la sortie s\'ouvre alors que la barre de condamnation tient encore');
+
+  // La BARRE, quatrième et dernière condition : c'est la seule qui ne se règle
+  // pas en posant un objet quelque part. Elle demande un VERBE — faire levier —
+  // et c'est pour cela qu'elle est là : sans elle, cette salle n'aurait toujours
+  // rien à demander à la caméra qu'un poids.
+  const avecBarre = new Set([...receptaclesActifs(
+    occupations(joueur, objets, bati.receptacles)), 'barre']);
+  assert.equal(circuitOuvert(chambre.sortie, faitsDeChambre(
+    avecBarre, enclenches, bati.passerelles)), true,
+  'la chaîne complète, barre comprise, n\'ouvre pas la sortie');
   assert.ok(instances.includes('plaque_charge') && instances.includes('capteur'),
     'la serre n\'a plus ses deux plaques de natures différentes');
 });

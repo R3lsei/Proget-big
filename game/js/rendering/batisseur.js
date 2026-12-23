@@ -281,13 +281,13 @@ export function batir(chambre) {
     const place = positionEpreuve(chambre, decl);
     const px = place.x;
     const pz = place.z;
-    piece.position.set(px, 0, pz);
+    piece.position.set(px, place.y, pz);
     piece.rotation.y = place.rotation;
     groupe.add(piece);
 
     epreuves.set(decl.id, {
       ...decl,
-      x: px, z: pz,
+      x: px, y: place.y, z: pz,
       groupe: piece,
       ceder: piece.userData.ceder,
       // Avancement de l'effort en cours, entre 0 et 1. Il vit ici et non dans la
@@ -520,6 +520,17 @@ function construireForme(nom, proprietes) {
       // Un pot de fleurs est un tronc de cône, pas une pointe : le haut est plus
       // large que le bas, et c'est cette évasement qui le rend reconnaissable.
       geometrie = new THREE.CylinderGeometry(tx, tx * (piece.tronque ?? 0.7), ty, 12);
+    } else if (piece.forme === 'tore') {
+      // Un anneau. `taille` vaut [rayon, épaisseur] — la chaîne s'en sert pour
+      // dire un tas lové sans dessiner trente maillons qu'on ne regardera
+      // jamais. Peu de segments : à cette échelle, l'œil lit la boucle et pas
+      // la facette, et chaque segment de plus est un triangle payé pour rien.
+      // `taille` donne les dimensions PLEINES, comme pour une boîte : diamètre
+      // hors tout, épaisseur du tube, diamètre. C'est la convention du fichier,
+      // et s'en écarter ferait mentir `encombrement`, qui mesure ce qu'une main
+      // peut tenir et n'a aucun moyen de deviner qu'une forme compte autrement.
+      geometrie = new THREE.TorusGeometry((tx - ty) / 2, ty / 2, 6, 14);
+      geometrie.rotateX(Math.PI / 2);
     } else if (piece.forme === 'sphere') {
       geometrie = new THREE.SphereGeometry(0.5, 10, 8);
       geometrie.scale(tx, ty, tz);

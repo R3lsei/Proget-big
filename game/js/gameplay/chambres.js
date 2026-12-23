@@ -256,7 +256,30 @@ const SERRE = {
   },
   // La sortie exige les deux plaques ET la passerelle : sans elle, les plaques
   // sont hors d'atteinte de l'autre côté du gouffre.
-  sortie: { toutes: ['plaque_charge', 'capteur', 'pont'] },
+  // ─── Deuxième verbe : FAIRE LEVIER ────────────────────────────────────────
+  //
+  // Une barre de condamnation en travers de la porte. Les deux plaques
+  // commandent le verrou, la barre tient encore — et il faut la forcer.
+  //
+  // Le choix du verbe n'est pas une question de goût, il se mesure. Dans cette
+  // salle, le SEUL objet capable de faire levier est le tournevis, à qualité
+  // 0,67, soit SEPT SECONDES. Montré à la caméra, un pied-de-biche ou une barre
+  // plate descend à un peu plus d'une seconde. L'écart est de six fois, et c'est
+  // lui le propos : la salle se finit sans webcam, mais on sent qu'on l'a
+  // finie à la main.
+  //
+  // « Crocheter » aurait été un mauvais choix ici pour la raison inverse : le
+  // tournevis y est parfait (qualité 1, une seconde), et la caméra n'aurait eu
+  // strictement rien à apporter. Un obstacle que la salle résout déjà
+  // idéalement n'est pas une épreuve, c'est une formalité.
+  epreuves: [{
+    id: 'barre',
+    affordance: 'faire_levier',
+    libelle: 'Barre de condamnation',
+    mur: 'nord', long: 2.6,
+    largeur: 1.1, hauteur: 1.3,
+  }],
+  sortie: { toutes: ['plaque_charge', 'capteur', 'pont', 'barre'] },
   porte: { mur: 'nord', ouverture: 2 },
   // Plus de lierre procédural : ses tiges filiformes juraient à côté des vrais
   // modèles, et l'une d'elles se retrouvait derrière la verrière en arc. La
@@ -324,13 +347,25 @@ const HALLE = {
   //
   // Laisser une seule masse traîner au sol court-circuiterait toute la chaîne,
   // et le joueur ne saurait même pas qu'il y en avait une.
-  objets: ['tournevis', 'éponge', 'couteau', 'arrosoir', 'extincteur'],
+  // La CHAÎNE est arrivée par nécessité, pas par décoration. Avec le capot de
+  // secours, l'extincteur devait à la fois tenir la plaque de rappel EN BAS et
+  // monter briser le capot EN HAUT — ce qu'un seul objet ne peut pas faire. Le
+  // vérificateur l'a dit avant qu'un triangle ne soit dessiné.
+  //
+  // Et c'est une chaîne précisément parce qu'elle est INCAPABLE de briser quoi
+  // que ce soit : une clé à molette aurait fait l'affaire comme masse, et aurait
+  // du même coup ramené le capot à une seconde. L'écart de dix contre une, qui
+  // est tout l'intérêt de cette salle, se serait évaporé par un ajout de confort.
+  objets: ['tournevis', 'éponge', 'couteau', 'arrosoir', 'extincteur', 'chaîne'],
   // Tous du côté du départ, à l'écart de la plaque et de la console.
   poses: {
     tournevis: { x: -0.4, z: 2.4 },
     'éponge': { x: 1.2, z: 4.6 },
     couteau: { x: -2.6, z: 4.0 },
     arrosoir: { x: 4.6, z: 3.0 },
+    // La chaîne, lovée près de la plaque de rappel : c'est elle qu'elle sert, et
+    // un joueur qui la voit à côté comprend sans qu'on le lui dise.
+    'chaîne': { x: 2.8, z: 1.6 },
     // DANS le casier, et pas « à peu près » : ces coordonnées SONT celles du
     // coffret. La salle 2 a déjà payé cette leçon — une déclaration `dans` que
     // la géométrie contredit donne une salle prouvée juste et bâtie fausse, et
@@ -439,7 +474,32 @@ const HALLE = {
 
   zones: { mezzanine: 'monte_charge', casier: 'capteur_casier' },
   dans: { extincteur: 'casier' },
-  sortie: 'monte_charge',
+  // ─── Troisième verbe : BRISER ─────────────────────────────────────────────
+  //
+  // Un capot de verre armé sur le déverrouillage de secours du sas, EN
+  // MEZZANINE. Le monte-charge t'y amène ; le capot, lui, ne cède qu'à un coup.
+  //
+  // Mesuré, là encore. Le seul objet de cette salle capable de briser est
+  // l'extincteur, à qualité 0,50 : près de DIX SECONDES de cognage. Une clé à
+  // molette montrée à la caméra ramène ça à une seconde. C'est le plus grand
+  // écart des trois salles, et il est à sa place ici : au bout du jeu, sur le
+  // dernier obstacle, quand le joueur sait exactement ce que la caméra peut
+  // pour lui.
+  //
+  // L'extincteur sort du casier, qui s'ouvre sur le capteur — donc avant le
+  // monte-charge, et jamais après. Aucune boucle : on ne peut pas avoir besoin
+  // de monter pour obtenir de quoi monter.
+  epreuves: [{
+    id: 'capot',
+    affordance: 'briser',
+    libelle: 'Capot de secours',
+    mur: 'nord', long: 0,
+    largeur: 1.2, hauteur: 1.1,
+    // En étage. Sans cette hauteur, le capot se bâtissait au rez-de-chaussée et
+    // l'on brisait depuis le sol ce qui barre la mezzanine.
+    hauteurPose: 2.8,
+  }],
+  sortie: { toutes: ['monte_charge', 'capot'] },
   // La porte est SUR la mezzanine. `aFranchi` teste désormais la hauteur :
   // sans cela, passer dessous au rez-de-chaussée aurait terminé la salle.
   porte: { mur: 'nord', ouverture: 2, y: 2.8 },
@@ -459,3 +519,27 @@ const HALLE = {
 
 /** Chambres du jeu, dans l'ordre de progression. */
 export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE]);
+
+/**
+ * Tous les faits qu'une salle peut produire.
+ *
+ * ─── Pourquoi cette fonction existe ─────────────────────────────────────────
+ *
+ * Quatre endroits du projet ont eu besoin de cette liste, et les quatre l'ont
+ * tenue à la main : le semis, le vérificateur de résolubilité, l'aide
+ * contextuelle et son test. Les quatre fois, le mécanisme ajouté ensuite a été
+ * oublié — et les quatre fois, l'oubli était muet. Le semis posait une caisse
+ * sur l'arête ; le vérificateur déclarait une salle infinissable ; l'aide
+ * s'arrêtait à l'avant-dernière étape sans que rien ne le dise.
+ *
+ * Une salle sait ce qu'elle produit. Qu'elle le dise une fois.
+ */
+export function faitsPossiblesDe(chambre) {
+  return new Set([
+    ...Object.keys(chambre.receptacles ?? {}),
+    ...Object.keys(chambre.terminaux ?? {}),
+    ...(chambre.passerelles ?? []).map((p) => p.id),
+    ...(chambre.elevateurs ?? []).map((e) => e.id),
+    ...(chambre.epreuves ?? []).map((e) => e.id),
+  ]);
+}

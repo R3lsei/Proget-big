@@ -9,7 +9,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { indiceDe, SALLES_AIDEES } from '../../game/js/gameplay/indices.js';
-import { CHAMBRES } from '../../game/js/gameplay/chambres.js';
+import { CHAMBRES, faitsPossiblesDe } from '../../game/js/gameplay/chambres.js';
 
 test('chaque chambre a un parcours d\'indices', () => {
   // Une salle ajoutée sans aide est une salle où le joueur n'a aucun recours —
@@ -75,12 +75,11 @@ test('les indices parlent des mécanismes qui existent vraiment', () => {
   // et l'aide devient alors un mensonge silencieux. On vérifie que chaque étape
   // se déclenche bien sur des faits que la salle produit réellement.
   for (const chambre of CHAMBRES) {
-    const reels = new Set([
-      ...Object.keys(chambre.receptacles ?? {}),
-      ...Object.keys(chambre.terminaux ?? {}),
-      ...(chambre.passerelles ?? []).map((p) => p.id),
-      ...(chambre.elevateurs ?? []).map((e) => e.id),
-    ]);
+    // Liste lue à la source, et non recopiée ici : les épreuves manquaient à
+    // cette énumération, et l'aide s'arrêtait à l'avant-dernière étape sans que
+    // rien ne le signale. C'est le quatrième endroit du projet à avoir recopié
+    // cette liste, et le quatrième à en oublier un morceau.
+    const reels = faitsPossiblesDe(chambre);
     // On avance l'aide fait par fait ; si un fait inconnu était exigé, l'indice
     // final ne serait jamais atteint.
     const dernier = indiceDe(chambre, reels);

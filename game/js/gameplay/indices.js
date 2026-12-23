@@ -47,6 +47,15 @@
 const PARCOURS = Object.freeze({
   c01_reveil: [
     {
+      // Les liens d'abord : tant qu'ils tiennent, on ne ramasse rien, et un
+      // indice qui parlerait de la plaque enverrait le joueur essayer un geste
+      // que le jeu lui refuse — la pire chose qu'un indice puisse faire.
+      quand: (f) => f.has('liens'),
+      texte: 'Vos poignets sont liés : impossible de rien ramasser. '
+        + 'Montrez à la caméra n\'importe quoi de TRANCHANT — ou frottez-les '
+        + 'contre l\'arête de tôle, mais ce sera long.',
+    },
+    {
       quand: (f) => f.has('plaque'),
       texte: 'La porte s\'ouvre tant que la plaque du sol reste enfoncée. '
         + 'Il faut donc y laisser quelque chose de LOURD, pas se tenir dessus.',
@@ -70,6 +79,15 @@ const PARCOURS = Object.freeze({
       texte: 'Les deux plaques ensemble, mais elles ne demandent PAS la même '
         + 'chose. L\'ambre, épaisse, veut une masse. La bleue, vitrée, est un '
         + 'capteur fragile : une masse la bloque, il lui faut du léger.',
+    },
+    {
+      // La barre : seule étape de la salle qui ne se règle pas en posant un
+      // objet. Elle demande un VERBE, et l'indice doit le nommer sans nommer
+      // l'outil — sinon il ne reste plus rien à trouver.
+      quand: (f) => f.has('barre'),
+      texte: 'Une barre de condamnation tient encore la porte. Il faut FAIRE '
+        + 'LEVIER dessus : approchez-vous avec quelque chose de rigide et '
+        + 'd\'allongé, et maintenez E.',
     },
     {
       quand: () => false,
@@ -105,8 +123,14 @@ const PARCOURS = Object.freeze({
         + 'temps de traverser.',
     },
     {
+      quand: (f) => f.has('capot'),
+      texte: 'Un capot de verre armé protège le déverrouillage du sas. '
+        + 'Il faut le BRISER : il n\'y a dans cette halle qu\'un seul objet '
+        + 'assez lourd et assez contondant, et il n\'est pas au sol.',
+    },
+    {
       quand: () => false,
-      texte: 'Vous êtes sur la mezzanine. La sortie est devant vous.',
+      texte: 'Le capot est brisé. La sortie est devant vous.',
     },
   ],
 });

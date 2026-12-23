@@ -331,6 +331,11 @@ export function positionEpreuve(chambre, decl) {
   const recul = (murEnX ? enMetres(profondeur) : enMetres(largeur)) / 2;
   return {
     x: murEnX ? enMetres(decl.long ?? 0) : nx * (recul - 0.09),
+    // Hauteur du pied de l'obstacle. Zéro au sol ; la hauteur d'une mezzanine
+    // quand il barre un passage en étage. Sans ce champ, un obstacle déclaré
+    // là-haut se bâtissait au rez-de-chaussée et l'on passait par-dessous —
+    // exactement le défaut qu'avait la porte surélevée de la salle 3.
+    y: decl.hauteurPose ?? 0,
     z: murEnX ? nz * (recul - 0.09) : enMetres(decl.long ?? 0),
     rotation: Math.atan2(-nx, -nz),
     // Demi-largeur du dégagement à réserver. Un obstacle sur lequel on peine
