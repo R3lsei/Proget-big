@@ -168,6 +168,25 @@ const PARCOURS = Object.freeze({
       texte: 'Le feu est éteint. La sortie est dégagée.',
     },
   ],
+
+  c06_optique: [
+    {
+      quand: (f) => f.has('renvoi'),
+      texte: 'La cellule du sas ne reçoit plus le faisceau. Présentez quelque '
+        + 'chose de RÉFLÉCHISSANT devant le renvoi et maintenez E. '
+        + 'Il y a de quoi faire dans la salle, mais ça brille mal : un vrai '
+        + 'miroir montré à la caméra va cinq fois plus vite.',
+    },
+    {
+      quand: (f) => f.has('plaque'),
+      texte: 'Le faisceau est rétabli. Il reste la plaque de charge, et elle '
+        + 'ne répond qu\'à une vraie masse.',
+    },
+    {
+      quand: () => false,
+      texte: 'Faisceau rétabli et plaque tenue. Le sas est ouvert.',
+    },
+  ],
 });
 
 /**

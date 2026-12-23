@@ -149,6 +149,27 @@ export const REPLIQUES = Object.freeze({
       texte: 'C\'est éteint. Passe pendant que les braises refroidissent.',
     },
   ],
+
+  c06_optique: [
+    {
+      id: 'opt_1',
+      quand: () => true,
+      texte: 'Poste optique. Le sas du fond donne sur l\'aile nord — c\'est là '
+        + 'qu\'ils gardaient les dossiers. Les tiens doivent y être.',
+    },
+    {
+      id: 'opt_2',
+      quand: (f) => f.secondes > 20,
+      texte: 'Le renvoi est cassé. Il faut rendre le faisceau à la cellule : '
+        + 'n\'importe quoi de réfléchissant fera l\'affaire, mais pas aussi bien.',
+    },
+    {
+      id: 'opt_3',
+      quand: (f) => f.vaincues.has('renvoi') && !f.faits.has('plaque'),
+      texte: 'La cellule reçoit. Il reste la plaque — et il n\'y a qu\'une '
+        + 'masse ici.',
+    },
+  ],
 });
 
 /**

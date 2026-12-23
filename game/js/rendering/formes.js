@@ -104,6 +104,17 @@ export const SILHOUETTES = Object.freeze({
     { forme: 'cylindre', taille: [0.028, 0.07, 0.028], position: [0, 0.335, 0], teinte: 'metal_sombre' },
     { forme: 'boite', taille: [0.10, 0.02, 0.02], position: [0.05, 0.355, 0], teinte: 'metal_sombre' },
   ],
+  // Une feuille d'aluminium, froissée. Quatre plaques très fines, décalées et
+  // à des hauteurs légèrement différentes : les silhouettes ne savent pas
+  // tourner une pièce, et c'est le décalage qui doit donner le froissé. Une
+  // seule plaque bien plate se lirait comme un miroir — exactement ce que cet
+  // objet N'EST PAS, puisque tout son intérêt est d'être un reflet médiocre.
+  'papier aluminium': [
+    { forme: 'boite', taille: [0.19, 0.009, 0.15], position: [0, 0.0045, 0], teinte: 'metal' },
+    { forme: 'boite', taille: [0.13, 0.009, 0.11], position: [0.035, 0.013, -0.022], teinte: 'metal' },
+    { forme: 'boite', taille: [0.09, 0.008, 0.14], position: [-0.046, 0.012, 0.018], teinte: 'metal' },
+    { forme: 'boite', taille: [0.07, 0.008, 0.06], position: [0.012, 0.02, 0.038], teinte: 'metal' },
+  ],
   // Une canette : un cylindre, un léger rétreint en haut, un opercule. Le
   // rétreint est ce qui la distingue d'une boîte de conserve — sans lui, le
   // joueur voit une conserve et ne pense pas « il y a du liquide dedans ».

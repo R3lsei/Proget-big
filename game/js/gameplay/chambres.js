@@ -684,7 +684,74 @@ const REFECTOIRE = {
   notes: {},
 };
 
-export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE, BLOC, REFECTOIRE]);
+/**
+ * SALLE 6 — Poste optique. Fin de l'acte II.
+ *
+ * ─── Pourquoi RENVOYER et pas un sixième verbe au hasard ────────────────────
+ *
+ * J'ai mesuré les verbes restants avant de choisir, et la plupart ne sont pas
+ * réglés : « attacher » classe un coton-tige au-dessus d'une corde parce qu'il
+ * favorise `mince` ; « conduire » place une ceinture en cuir devant un clou
+ * parce qu'il favorise `souple` ; « aimanter » exige `magnetique`, que la base
+ * a posé sur tout ce qui EST ATTIRÉ par un aimant — un clou, un trombone — là
+ * où le critère dit « attire-t-il le métal ».
+ *
+ * RENVOYER, lui, est juste, et je l'ai vérifié sur ses vingt-six objets :
+ * miroir, téléphone, lunettes à 1,1 s ; aluminium, verre, écran à 5,5 ;
+ * collier, bulle de savon à 9,9. L'ordre correspond à la réalité, ce qui est
+ * la seule chose qui compte quand c'est le joueur qui apporte l'objet.
+ *
+ * ─── Le meilleur moment caméra du jeu ───────────────────────────────────────
+ *
+ * Tout le monde a un téléphone dans la main en jouant. Le montrer à sa propre
+ * webcam pour dévier un faisceau est le geste le plus direct que ce jeu puisse
+ * demander — et il n'a aucun équivalent sans caméra : la salle ne laisse qu'une
+ * feuille d'aluminium froissée, cinq fois plus lente.
+ */
+const OPTIQUE = {
+  id: 'c06_optique',
+  titre: 'Poste optique',
+  etat: 'soigne',
+  taille: { largeur: 12, profondeur: 9 },
+  verriere: 'ouest',
+
+  objets: ['papier aluminium', 'brique', 'éponge'],
+  poses: {
+    'papier aluminium': { x: -3.4, z: 2.1 },
+    brique: { x: 3.2, z: 2.6 },
+    'éponge': { x: 0.8, z: -1.4 },
+  },
+
+  epreuves: [{
+    id: 'renvoi',
+    affordance: 'refleter',
+    libelle: 'Renvoi optique',
+    mur: 'est', long: -1.2,
+    largeur: 1.0, hauteur: 1.4,
+  }],
+
+  receptacles: {
+    plaque: { type: 'plaque_pression', x: -2.6, z: -2.2 },
+  },
+
+  // DEUX conditions, et c'est la fin d'acte : le joueur doit tenir la plaque
+  // ET rétablir le faisceau. Chacune prise seule, il l'a déjà faite ailleurs ;
+  // c'est de devoir les mener ensemble, avec une seule masse dans la salle,
+  // que vient la difficulté.
+  sortie: { toutes: ['renvoi', 'plaque'] },
+  porte: { mur: 'sud', ouverture: 2 },
+
+  consigne: {
+    titre: 'Poste optique — procédure',
+    corps: 'Le sas ne s\'ouvre que si la cellule reçoit le faisceau ET que la '
+      + 'plaque de charge est tenue.',
+    rappel: 'Le renvoi est cassé : présentez quelque chose de réfléchissant '
+      + 'devant lui et maintenez E. Un miroir vaut mieux qu\'une feuille froissée.',
+  },
+  notes: {},
+};
+
+export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE, BLOC, REFECTOIRE, OPTIQUE]);
 
 /**
  * Tous les faits qu'une salle peut produire.
