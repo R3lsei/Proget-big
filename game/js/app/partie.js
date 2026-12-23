@@ -50,6 +50,7 @@ import {
   avancerEpreuve, messageDe, dureeDe as dureeEpreuve, bloqueLesMains,
 } from '../gameplay/epreuves.js';
 import { permet } from '../perception/affordances.js';
+import * as son from './son.js';
 
 /** Distance à laquelle on peut agir sur une épreuve, en mètres. */
 const PORTEE_EPREUVE = 2.0;
@@ -133,6 +134,8 @@ export function demarrer(canvas, indexChambre = 0) {
   // le jeu ENCHAÎNE désormais les chambres dans la même page : tout recharger
   // en rouvrant l'URL perdrait la sacoche, qui doit survivre à toute la partie.
   let chambre; let bati; let depart; let joueur; let objets;
+  /** Distance parcourue depuis le dernier pas entendu, en mètres. */
+  let distanceMarchee = 0;
 
   const intentions = {
     avancer: false, reculer: false, gauche: false, droite: false, sauter: false,
@@ -432,10 +435,12 @@ export function demarrer(canvas, indexChambre = 0) {
     if (cible && !etat.enclenches.has(cible.instance)) {
       etat.enclenches = enclencher(etat.enclenches, cible.instance);
       etat.dernierMessage = `${cible.instance} enclenché.`;
+      son.terminalEnclenche();
       return { action: 'enclenche', terminal: cible.instance };
     }
 
     const resultat = basculerPrise(joueur, atteignables(), bati.receptacles, PORTEE_SAISIE);
+    if (resultat.action === 'rien') son.refus(); else son.prise();
     etat.dernierMessage = {
       pris: () => `Vous prenez ${resultat.objet}.`,
       pose: () => `${resultat.objet} repose sur ${resultat.receptacle}.`,
@@ -467,6 +472,7 @@ export function demarrer(canvas, indexChambre = 0) {
     // contraire, demandera toujours d'aller sur place et de peiner : sans quoi
     // scanner deviendrait une télécommande universelle, et le monde cesserait
     // d'avoir une épaisseur.
+    if (resultat.ajoute) son.scanReussi();
     const entree = chercher(nom);
     let libere = null;
     if (entree) {
@@ -618,6 +624,11 @@ export function demarrer(canvas, indexChambre = 0) {
     if (e.code === 'KeyE') intentions.effort = false;
   });
   canvas.addEventListener('click', () => {
+    // Le son démarre ICI, au premier clic, et nulle part ailleurs. Les
+    // navigateurs refusent de produire du son sans geste du joueur — et ils le
+    // refusent EN SILENCE : un contexte audio créé au chargement naît suspendu
+    // et ne joue rien, sans la moindre erreur à déboguer.
+    son.demarrerSon();
     // Firefox renvoie `undefined` au lieu d'une promesse : l'appel doit être
     // défensif, faute de quoi le jeu plante au premier clic (B-007).
     const demande = canvas.requestPointerLock?.();
@@ -694,7 +705,15 @@ export function demarrer(canvas, indexChambre = 0) {
     // figée à la construction.
     obstacles.push(...bati.porte.empreinte(etat.ouverture));
 
+    const avantX = joueur.x; const avantZ = joueur.z;
     avancer(joueur, intentions, obstacles, dt);
+    // Les pas se comptent en DISTANCE, pas en temps : un joueur qui pousse
+    // contre un mur ne marche pas, et un jeu qui le fait quand même marteler le
+    // sol se trahit immédiatement.
+    if (joueur.auSol) {
+      distanceMarchee += Math.hypot(joueur.x - avantX, joueur.z - avantZ);
+      if (distanceMarchee > 2.1) { distanceMarchee = 0; son.pas(); }
+    }
     majObjets(joueur, objets, obstacles, dt);
 
     const egares = restaurerEgares(joueur, objets, depart);
@@ -727,6 +746,17 @@ export function demarrer(canvas, indexChambre = 0) {
     // un fait acquis. Rien de neuf pour le reste du jeu, qui sait déjà
     // raisonner sur des faits — c'est tout l'intérêt de n'avoir qu'un seul
     // vocabulaire pour les mécanismes.
+    // Un son par transition. Comparer à l'image précédente plutôt que sonner
+    // l'état évite le bourdonnement d'un jeu qui bipe soixante fois par
+    // seconde — et garantit qu'un son important reste audible.
+    for (const instance of etat.actifs) {
+      if (!etat.actifsPrecedents?.has(instance)) son.plaqueEnfoncee();
+    }
+    for (const instance of etat.actifsPrecedents ?? []) {
+      if (!etat.actifs.has(instance)) son.plaqueRelachee();
+    }
+    etat.actifsPrecedents = new Set(etat.actifs);
+
     const faits = faitsDeChambre(
       etat.actifs, new Set([...etat.enclenches, ...etat.vaincues]),
       [...bati.passerelles, ...(bati.elevateurs ?? [])]);
@@ -754,7 +784,9 @@ export function demarrer(canvas, indexChambre = 0) {
     }
     etat.faits = faits;
 
+    const ouverteAvant = etat.ouverte;
     etat.ouverte = circuitOuvert(chambre.sortie, faits);
+    if (etat.ouverte && !ouverteAvant) son.porteOuverte();
     const cible = etat.ouverte ? 1 : 0;
     // La porte s'anime au lieu de sauter : un changement instantané se lit comme
     // un défaut d'affichage, pas comme une conséquence de ce qu'on vient de faire.
@@ -806,11 +838,18 @@ export function demarrer(canvas, indexChambre = 0) {
         e.vaincue = true;
         etat.vaincues.add(id);
         etat.dernierMessage = `${e.libelle} — cédé.`;
+        son.obstacleCede();
       }
       // L'obstacle bascule au rythme de l'effort : le joueur VOIT son travail
       // avancer dans le monde, pas seulement dans une barre d'interface.
       e.ceder(e.vaincue ? 1 : e.avancement * 0.18);
     }
+    // Le grincement suit l'effort en continu : c'est le seul son du jeu qui ne
+    // soit pas un événement, parce qu'il doit faire SENTIR la différence entre
+    // un bon outil et un moyen de fortune pendant qu'elle dure.
+    son.effort(epreuve?.avancement ?? 0,
+      Boolean(epreuve) && intentions.effort === true && !epreuve.vaincue);
+
     if (epreuve) {
       etat.epreuve = {
         libelle: epreuve.libelle,

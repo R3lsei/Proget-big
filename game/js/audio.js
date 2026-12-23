@@ -222,7 +222,12 @@ function pickVoice() {
   frVoice = voices.find((v) => v.lang.startsWith('fr')) || null;
   return frVoice;
 }
-if ('speechSynthesis' in window) {
+// Garde sur `window` lui-même, et pas seulement sur ce qu'il contient : ce
+// module est désormais importé par le jeu des chambres, dont les tests tournent
+// sous Node où `window` n'existe pas. Sans cette garde, le simple fait
+// d'importer le module levait une erreur — et toute une batterie de tests ne
+// pouvait plus toucher à ce qui l'importe.
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = () => { frVoice = undefined; pickVoice(); };
 }
 
