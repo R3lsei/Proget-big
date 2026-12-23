@@ -79,7 +79,37 @@ const REVEIL = {
     rappel: 'C : montrez un objet à votre caméra pour l\'ajouter à la sacoche. '
       + 'E : prendre ou poser.',
   },
-  sortie: 'plaque',
+  // ─── L'ouverture du Sujet 23, et pourquoi elle est ICI ────────────────────
+  //
+  // Le joueur se réveille les poignets liés. Tant qu'ils tiennent, il ne ramasse
+  // rien — et c'est la première chose que le jeu lui apprend : il y a des
+  // problèmes que les mains ne résolvent pas.
+  //
+  // Deux issues, et c'est tout le propos du projet :
+  //
+  //   MONTRER à la caméra un objet qui coupe — ciseaux, couteau, clé, carte
+  //   rigide. Le lien tombe en une seconde. C'est la voie normale, et c'est la
+  //   première fois que le mécanisme central du jeu SERT à quelque chose.
+  //
+  //   FROTTER contre l'arête de tôle au coin de la couchette. Sept secondes et
+  //   demie, pénible, et il faut tenir la touche. Personne n'est bloqué, mais
+  //   personne n'a envie de recommencer.
+  //
+  // Les deux marchent. L'une est sept fois meilleure. C'est la règle du plan B
+  // dégradé, et elle est posée dès la première minute pour que tout le reste du
+  // jeu se lise à travers elle.
+  epreuves: [{
+    id: 'liens',
+    affordance: 'couper',
+    libelle: 'Liens plastiques',
+    blocage: 'mains',
+    type: 'arete',
+    recours: 'frotter les liens sur l\'arête',
+    mur: 'sud', long: -2.4,
+  }],
+  // La sortie exige d'avoir les mains libres AVANT la plaque : sans les liens,
+  // l'ordre serait facultatif et la leçon se perdrait.
+  sortie: { toutes: ['liens', 'plaque'] },
   // ─── Plus d'épreuves fantômes ─────────────────────────────────────────────
   //
   // Cette salle déclarait `epreuves: [{ id: 'liens', affordance: 'couper' }]`,

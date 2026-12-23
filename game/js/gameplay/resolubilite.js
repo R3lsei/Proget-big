@@ -208,6 +208,12 @@ export function zonesAtteintes(salle, catalogue) {
     for (const lift of salle.elevateurs ?? []) {
       if (evaluer(lift.condition, faits)) faits.add(lift.id);
     }
+    // Une épreuve à recours est acquise d'office : la salle offre de quoi la
+    // vaincre sans rien exiger du joueur. Sans cette ligne, une zone qu'elle
+    // ouvre serait déclarée hors d'atteinte alors qu'on y accède toujours.
+    for (const epreuve of salle.epreuves ?? []) {
+      if (epreuve.recours) faits.add(epreuve.id);
+    }
 
     for (const [zone, condition] of Object.entries(salle.zones ?? {})) {
       if (atteintes.has(zone)) continue;
@@ -264,9 +270,17 @@ export function verifierSalle(salle, chercher) {
   // C'est seulement si la sortie en dépend que la salle est perdue, et la suite
   // le dira avec un message qui nomme la zone.
   const accessible = catalogue.filter((e) => atteintes.has(zoneDe(salle, e.nom)));
+  // Une épreuve qui offre un recours est TOUJOURS surmontable : la salle
+  // fournit elle-même de quoi en venir à bout. On l'aplatit donc en une
+  // condition vide, que la grammaire tient pour vraie — plutôt que d'en faire
+  // un mécanisme dont il faudrait prouver qu'un objet l'active, alors que son
+  // propre blocage interdit parfois de ramasser cet objet.
+  const toujoursVraies = (salle.epreuves ?? [])
+    .filter((e) => e.recours)
+    .map((e) => ({ id: e.id, condition: { toutes: [] } }));
   const sortie = aplatirPasserelles(
     salle.sortie ?? { toutes: [] },
-    [...(salle.passerelles ?? []), ...(salle.elevateurs ?? [])]);
+    [...(salle.passerelles ?? []), ...(salle.elevateurs ?? []), ...toujoursVraies]);
   const combinaisons = combinaisonsSatisfaisantes(sortie, instances);
   if (combinaisons.length === 0) {
     return echec(salle, horsAtteinte.length
@@ -341,7 +355,14 @@ function tenter(salle, combinaison, catalogue) {
       id: instance,
       besoin: { terminal: typeDeReceptacle(salle.terminaux[instance]) },
     })),
-    ...(salle.epreuves ?? []).map((e) => ({ id: e.id, besoin: { affordance: e.affordance } })),
+    // Une épreuve qui offre un RECOURS n'exige aucun objet : la salle fournit
+    // elle-même de quoi en venir à bout, lentement. L'inscrire comme un besoin
+    // ferait réclamer au vérificateur un outil que le joueur n'a parfois même
+    // pas le droit de ramasser — les liens du Sujet 23 bloquent les mains, et
+    // la salle serait déclarée franchissable grâce à un couteau intouchable.
+    ...(salle.epreuves ?? [])
+      .filter((e) => !e.recours)
+      .map((e) => ({ id: e.id, besoin: { affordance: e.affordance } })),
   ];
 
   for (const epreuve of gestes) {

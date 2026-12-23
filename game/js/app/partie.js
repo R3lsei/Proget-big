@@ -42,6 +42,17 @@ import {
 } from '../rendering/cinematique.js';
 import { GABARIT as GABARIT_JOUEUR } from './joueur.js';
 import { PORTEE_SAISIE } from '../physics/portage.js';
+import {
+  // `dureeDe` est renommée : la cinématique en exporte une autre, et les deux
+  // noms entraient en collision. Le jeu ne démarrait plus du tout — et les 428
+  // tests restaient verts, parce qu'aucun ne charge la page. C'est ce trou que
+  // `npm run lancement` comble désormais en ouvrant un vrai navigateur.
+  avancerEpreuve, messageDe, dureeDe as dureeEpreuve, bloqueLesMains,
+} from '../gameplay/epreuves.js';
+import { permet } from '../perception/affordances.js';
+
+/** Distance à laquelle on peut agir sur une épreuve, en mètres. */
+const PORTEE_EPREUVE = 2.0;
 
 /** Distance à laquelle on peut lire l'étiquette d'un terminal, en mètres. */
 const PORTEE_LECTURE = 2.6;
@@ -337,6 +348,9 @@ export function demarrer(canvas, indexChambre = 0) {
     etat.ouverture = 0;
     etat.ouverte = false;
     etat.faits = new Set();
+    // Les épreuves vaincues sont des faits ACQUIS, comme les terminaux : un
+    // panneau descellé ne se rescelle pas derrière le joueur.
+    etat.vaincues = new Set();
     capterReflets();
 
     // La cinématique d'entrée, s'il y en a une pour cette chambre. Lancée APRÈS
@@ -376,8 +390,41 @@ export function demarrer(canvas, indexChambre = 0) {
    * qui lie la cause à l'effet au lieu de les faire coïncider.
    */
   function atteignables() {
+    // ─── Les mains liées ne ramassent rien ──────────────────────────────────
+    //
+    // C'est la première leçon du jeu, et elle doit être PHYSIQUE : tant que les
+    // liens tiennent, viser un objet ne donne rien. L'expliquer par un message
+    // sans l'appliquer serait pire que de ne rien dire — le joueur croirait à
+    // une commande qui ne répond pas.
+    if (mainsLiees()) return [];
     return objets.filter((corps) => !corps.enferme
       || (bati.casiers?.get(corps.enferme)?.progression ?? 0) > 0.75);
+  }
+
+  /** Une épreuve encore debout bloque-t-elle les mains du joueur ? */
+  function mainsLiees() {
+    for (const [, e] of bati.epreuves ?? []) {
+      if (!e.vaincue && bloqueLesMains(e)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * L'épreuve à portée du joueur, ou `null`.
+   *
+   * La plus proche, jamais la première trouvée : deux obstacles côte à côte
+   * doivent se traiter dans l'ordre où on les atteint, sinon le joueur croit
+   * que le jeu ignore ce qu'il vise.
+   */
+  function epreuveAPortee() {
+    let meilleure = null;
+    let distanceMin = PORTEE_EPREUVE;
+    for (const [, e] of bati.epreuves ?? []) {
+      if (e.vaincue) continue;
+      const d = Math.hypot(joueur.x - e.x, joueur.z - e.z);
+      if (d < distanceMin) { distanceMin = d; meilleure = e; }
+    }
+    return meilleure;
   }
 
   function agir() {
@@ -408,9 +455,36 @@ export function demarrer(canvas, indexChambre = 0) {
    */
   etat.memoriser = (nom) => {
     const resultat = memoriser(etat.inventaire, chercher(nom));
-    etat.dernierMessage = resultat.ajoute
+
+    // ─── Le moment où la caméra sert enfin ──────────────────────────────────
+    //
+    // Montrer un objet qui coupe libère les poignets, sur-le-champ, sans rien
+    // ramasser — ce que des mains liées interdisent de toute façon. C'est la
+    // promesse du lien neural du Sujet 23 tenue littéralement : ce que tu
+    // montres, on te le matérialise, et il agit.
+    //
+    // Les épreuves qui BLOQUENT seules se règlent ainsi. Une grille scellée, au
+    // contraire, demandera toujours d'aller sur place et de peiner : sans quoi
+    // scanner deviendrait une télécommande universelle, et le monde cesserait
+    // d'avoir une épaisseur.
+    const entree = chercher(nom);
+    let libere = null;
+    if (entree) {
+      for (const [id, e] of bati.epreuves ?? []) {
+        if (e.vaincue || !bloqueLesMains(e)) continue;
+        if (!permet(e.affordance, entree.proprietes)) continue;
+        e.vaincue = true;
+        e.avancement = 1;
+        e.ceder(1);
+        etat.vaincues.add(id);
+        libere = `${entree.nom} — ${e.libelle} sectionnés.`;
+      }
+    }
+    // La libération passe AVANT l'accusé de réception du scan : « liens
+    // sectionnés » est l'événement, « mémorisé » n'en est que la mécanique.
+    etat.dernierMessage = libere ?? (resultat.ajoute
       ? `${nom} mémorisé — invocable à tout moment.`
-      : `${nom} : ${resultat.raison}.`;
+      : `${nom} : ${resultat.raison}.`);
     return resultat;
   };
 
@@ -534,10 +608,14 @@ export function demarrer(canvas, indexChambre = 0) {
     // sauter le joueur au moment où il reprend la main.
     if (passerCinematique()) { e.preventDefault(); return; }
     if (TOUCHES[e.code]) { intentions[TOUCHES[e.code]] = true; e.preventDefault(); }
-    if (e.code === 'KeyE') agir();
+    // E devient aussi un MAINTIEN. Un obstacle ne cède pas à un appui : on y
+    // passe du temps, et c'est ce temps qui distingue le bon outil du moyen de
+    // fortune. L'appui bref garde son rôle — prendre, poser, enclencher.
+    if (e.code === 'KeyE') { intentions.effort = true; if (!e.repeat) agir(); }
   });
   addEventListener('keyup', (e) => {
     if (TOUCHES[e.code]) intentions[TOUCHES[e.code]] = false;
+    if (e.code === 'KeyE') intentions.effort = false;
   });
   canvas.addEventListener('click', () => {
     // Firefox renvoie `undefined` au lieu d'une promesse : l'appel doit être
@@ -645,7 +723,12 @@ export function demarrer(canvas, indexChambre = 0) {
     // Les élévateurs entrent dans le même sac que les passerelles : ils
     // produisent un fait selon la même condition, c'est ce qui a permis au
     // vérificateur de les comprendre sans rien apprendre de neuf.
-    const faits = faitsDeChambre(etat.actifs, etat.enclenches,
+    // Les épreuves entrent dans le même sac que les terminaux : elles produisent
+    // un fait acquis. Rien de neuf pour le reste du jeu, qui sait déjà
+    // raisonner sur des faits — c'est tout l'intérêt de n'avoir qu'un seul
+    // vocabulaire pour les mécanismes.
+    const faits = faitsDeChambre(
+      etat.actifs, new Set([...etat.enclenches, ...etat.vaincues]),
       [...bati.passerelles, ...(bati.elevateurs ?? [])]);
     for (const [instance, terminal] of bati.terminaux) {
       terminal.borne.userData.signaler(etat.enclenches.has(instance));
@@ -708,6 +791,35 @@ export function demarrer(canvas, indexChambre = 0) {
     // physiquement — ils tombent, ils reposent — mais la main ne les atteint
     // pas : c'est ce qui rend la chaîne du casier obligatoire plutôt que
     // décorative.
+    // ─── Les épreuves ────────────────────────────────────────────────────────
+    //
+    // Un obstacle cède à un EFFORT CONTINU, pas à un appui. C'est ce qui rend
+    // le bon outil désirable sans rendre le moyen de fortune impossible : la
+    // jauge se remplit d'un coup avec un couteau, lentement avec une arête de
+    // tôle, et le joueur le voit au lieu qu'on le lui dise.
+    const epreuve = epreuveAPortee();
+    etat.epreuve = null;
+    for (const [id, e] of bati.epreuves ?? []) {
+      const active = e === epreuve && intentions.effort === true;
+      e.avancement = avancerEpreuve(e.avancement, e, joueur.porte, dt, active);
+      if (!e.vaincue && e.avancement >= 1) {
+        e.vaincue = true;
+        etat.vaincues.add(id);
+        etat.dernierMessage = `${e.libelle} — cédé.`;
+      }
+      // L'obstacle bascule au rythme de l'effort : le joueur VOIT son travail
+      // avancer dans le monde, pas seulement dans une barre d'interface.
+      e.ceder(e.vaincue ? 1 : e.avancement * 0.18);
+    }
+    if (epreuve) {
+      etat.epreuve = {
+        libelle: epreuve.libelle,
+        message: messageDe(epreuve, joueur.porte),
+        avancement: epreuve.avancement,
+        possible: Number.isFinite(dureeEpreuve(epreuve, joueur.porte?.proprietes ?? [])),
+      };
+    }
+
     etat.vise = objetVise(joueur, atteignables(), PORTEE_SAISIE)?.nom ?? null;
 
     // ─── Notes de service ────────────────────────────────────────────────────

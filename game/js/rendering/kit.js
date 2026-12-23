@@ -1591,3 +1591,132 @@ export function passerelle({ largeur = 2, longueur = 3, etat = 'soigne' } = {}) 
   groupe.userData.deployer(0);
   return groupe;
 }
+
+/**
+ * Obstacle physique : ce qui barre le passage tant qu'on n'a pas le bon verbe.
+ *
+ * ─── Ce qu'il doit dire, et dans cet ordre ──────────────────────────────────
+ *
+ *   1. « je bloque »        une masse en travers, pas un décor contre un mur
+ *   2. « je suis fermé »    des fixations visibles — c'est là qu'on agit
+ *   3. « je peux céder »    les fixations, et elles seules, sont en évidence
+ *
+ * Le troisième point décide de tout. Un obstacle qui a l'air monolithique
+ * n'invite à rien : le joueur cherche une porte ailleurs. Celui-ci montre ses
+ * boulons, ses sangles ou ses soudures — selon le VERBE qu'il demande — et le
+ * regard tombe dessus avant qu'aucun texte n'ait parlé.
+ *
+ * Le détail des fixations suit l'affordance, parce que c'est la seule chose que
+ * le joueur doit deviner. Une grille boulonnée ne se coupe pas, une sangle ne
+ * se force pas au pied-de-biche, et il doit pouvoir s'en douter de loin.
+ */
+export function obstacle({
+  largeur = 1.6, hauteur = 2.0, affordance = 'faire_levier', etat = 'soigne',
+  type = 'panneau',
+} = {}) {
+  const groupe = new THREE.Group();
+  groupe.name = `obstacle_${affordance}`;
+  const m = materiaux();
+
+  // ─── Une arête vive n'est pas un panneau ─────────────────────────────────
+  //
+  // Le RECOURS d'une salle — ce contre quoi on frotte quand on n'a rien — ne
+  // barre rien et ne doit pas en avoir l'air. C'est un bout de tôle retroussé
+  // au coin d'une machine : petit, à hauteur de hanche, et sa seule promesse
+  // est qu'il coupe. Lui donner la silhouette d'un obstacle ferait croire à un
+  // passage bloqué, et le joueur chercherait à le franchir.
+  if (type === 'arete') {
+    const support = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.3, 0.16), m.structure);
+    support.position.y = 0.82;
+    support.castShadow = true;
+    groupe.add(support);
+    // La dentelure : quatre éclats inclinés, qui accrochent la lumière. C'est
+    // ce scintillement qui dit « tranchant » sans un mot.
+    for (let i = 0; i < 4; i++) {
+      const dent = new THREE.Mesh(
+        new THREE.ConeGeometry(0.035, 0.12, 3), m.ossature);
+      dent.position.set(-0.15 + i * 0.1, 0.99, 0.09);
+      dent.rotation.set(Math.PI / 2.3, 0, i % 2 ? 0.2 : -0.2);
+      dent.castShadow = true;
+      groupe.add(dent);
+    }
+    groupe.userData.ceder = () => {};
+    return groupe;
+  }
+
+  const panneau = new THREE.Mesh(
+    new THREE.BoxGeometry(largeur, hauteur, 0.11),
+    etat === 'envahi' ? m.panneau_use : m.structure);
+  panneau.position.y = hauteur / 2;
+  panneau.castShadow = true;
+  panneau.receiveShadow = true;
+  groupe.add(panneau);
+
+  // Les fixations. Leur FORME est l'indice, et c'est délibérément le seul.
+  const fixations = new THREE.Group();
+  if (affordance === 'couper') {
+    // Sangles : larges, souples, barrant le panneau. On les tranche.
+    for (const y of [hauteur * 0.3, hauteur * 0.7]) {
+      const sangle = new THREE.Mesh(
+        new THREE.BoxGeometry(largeur + 0.14, 0.09, 0.05), m.ossature);
+      sangle.position.set(0, y, 0.08);
+      sangle.castShadow = true;
+      fixations.add(sangle);
+    }
+  } else if (affordance === 'crocheter') {
+    // Un barillet, au centre, à hauteur de main.
+    const serrure = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 0.07, 12), m.ossature);
+    serrure.rotation.x = Math.PI / 2;
+    serrure.position.set(0, hauteur * 0.52, 0.08);
+    fixations.add(serrure);
+  } else {
+    // Boulons d'angle : on fait levier, ou l'on brise. Quatre, aux coins, parce
+    // que c'est ainsi qu'on scelle un panneau et que l'œil le reconnaît.
+    for (const sx of [-1, 1]) {
+      for (const sy of [0.18, 0.82]) {
+        const boulon = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.045, 0.06, 6), m.ossature);
+        boulon.rotation.x = Math.PI / 2;
+        boulon.position.set(sx * (largeur / 2 - 0.13), hauteur * sy, 0.08);
+        fixations.add(boulon);
+      }
+    }
+  }
+  groupe.add(fixations);
+
+  // Liseré d'état. Ambre tant que ça tient, éteint une fois cédé : le même
+  // langage que les plaques et le casier, pour que le joueur n'ait qu'une règle
+  // à retenir — ce qui brille se manipule.
+  const liseres = [];
+  for (const [l, h, x, y] of [
+    [largeur + 0.06, 0.035, 0, hauteur], [largeur + 0.06, 0.035, 0, 0],
+  ]) {
+    const barre = new THREE.Mesh(new THREE.BoxGeometry(l, h, 0.03),
+      new THREE.MeshStandardMaterial({
+        color: 0x1c2226, emissive: 0xd8a33a, emissiveIntensity: 0.55,
+        roughness: 0.4, metalness: 0.3,
+      }));
+    barre.position.set(x, y, 0.07);
+    liseres.push(barre);
+    groupe.add(barre);
+  }
+
+  /**
+   * Fait céder l'obstacle. `p` va de 0 (intact) à 1 (franchi).
+   *
+   * Il BASCULE au lieu de disparaître. Un panneau qui s'évapore se lit comme un
+   * défaut d'affichage ; un panneau qui tombe vers soi dit ce qui vient de se
+   * passer, et laisse une trace au sol qui s'en souvient.
+   */
+  groupe.userData.ceder = (p) => {
+    const t = Math.min(1, Math.max(0, p));
+    panneau.rotation.x = t * 1.45;
+    panneau.position.set(0, (hauteur / 2) * (1 - t * 0.86), t * hauteur * 0.42);
+    fixations.visible = t < 0.08;
+    for (const barre of liseres) barre.material.emissiveIntensity = 0.55 * (1 - t);
+  };
+  groupe.userData.ceder(0);
+  return groupe;
+}

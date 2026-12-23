@@ -138,6 +138,9 @@ async function essayerServeur(nom, commande, args, port) {
     }
     reussir(`${servis} ressources servies en 200, dont la page et tous ses modules`);
 
+    // Servi n'est pas démarré : on ouvre la page pour de vrai.
+    await verifierDemarrage(port);
+
     // Le type MIME n'est pas cosmétique : un module servi en text/plain est
     // REFUSÉ par le navigateur, et l'écran reste gris sans un mot d'erreur.
     const type = (await fetch(`${base}/js/app/partie.js`)).headers.get('content-type') ?? '';
@@ -184,6 +187,55 @@ if (await dispo('pwsh')) {
   // Sur Windows, c'est CE serveur-là qui tournera chez la plupart des joueurs :
   // ne pas pouvoir le vérifier est une lacune, pas un détail.
   console.log('\nServeur : pwsh absent — le serveur PowerShell n\'a PAS été vérifié');
+}
+
+// ─── La page s'ouvre-t-elle VRAIMENT ? ──────────────────────────────────────
+//
+// Tout ce qui précède vérifie que les fichiers sont SERVIS. Ce n'est pas la même
+// chose que de démarrer : deux modules qui exportent le même nom se servent
+// parfaitement et se refusent à l'exécution. C'est arrivé — `dureeDe` déclaré
+// par la cinématique ET par les épreuves — et le jeu était mort au chargement
+// pendant que 428 tests restaient verts et que ce vérificateur annonçait « Le
+// jeu démarre ». Un contrôle qui ment est pire que pas de contrôle.
+//
+// On ouvre donc la page dans un vrai navigateur et l'on attend le témoin de
+// démarrage. Sans navigateur disponible, on le DIT, au lieu de laisser croire.
+async function verifierDemarrage(port) {
+  let chromium;
+  try {
+    ({ chromium } = await import('playwright-core'));
+  } catch {
+    console.log('\nDémarrage réel : playwright-core absent — NON vérifié');
+    console.log('  (npm i -D playwright-core pour que ce contrôle existe)');
+    return;
+  }
+  const chemin = ['/opt/pw-browsers/chromium-1243/chrome-linux64/chrome',
+    '/opt/pw-browsers/chromium/chrome-linux64/chrome'].find((c) => existsSync(c));
+  if (!chemin) {
+    console.log('\nDémarrage réel : aucun navigateur trouvé — NON vérifié');
+    return;
+  }
+  console.log('\nDémarrage réel dans un navigateur');
+  const nav = await chromium.launch({
+    executablePath: chemin, args: ['--use-gl=swiftshader', '--no-sandbox'],
+  });
+  try {
+    const page = await nav.newPage();
+    const erreurs = [];
+    page.on('pageerror', (e) => erreurs.push(e.message));
+    await page.goto(`http://127.0.0.1:${port}/chambres.html`, { waitUntil: 'load' });
+    await page.waitForFunction(() => window.NOVA, null, { timeout: 45000 });
+    console.log('  ✓ la page se charge et le jeu démarre');
+    if (erreurs.length) {
+      console.error(`  ✗ erreurs à l'exécution : ${erreurs.join(' | ')}`);
+      echecs += 1;
+    }
+  } catch (erreur) {
+    console.error(`  ✗ le jeu NE DÉMARRE PAS : ${erreur.message.split('\n')[0]}`);
+    echecs += 1;
+  } finally {
+    await nav.close();
+  }
 }
 
 console.log('');

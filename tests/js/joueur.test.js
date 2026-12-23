@@ -208,7 +208,16 @@ test('poser un objet lourd sur la plaque ouvre la porte', () => {
   simuler(joueur, objets, bati, 0.4);
   const actifs = receptaclesActifs(occupations(joueur, objets, bati.receptacles));
   assert.ok(actifs.has('plaque'), 'la brique ne maintient pas la plaque');
-  assert.equal(circuitOuvert(chambre.sortie, actifs), true, 'la porte ne s\'est pas ouverte');
+
+  // La plaque seule ne suffit plus : la salle s'ouvre désormais sur les LIENS du
+  // Sujet 23, et la sortie les exige. C'est voulu — l'ordre des deux gestes est
+  // la première leçon du jeu, et le laisser facultatif l'effacerait.
+  assert.equal(circuitOuvert(chambre.sortie, actifs), false,
+    'la porte s\'ouvre les poignets encore liés');
+
+  const avecLiens = new Set([...actifs, 'liens']);
+  assert.equal(circuitOuvert(chambre.sortie, avecLiens), true,
+    'liens coupés ET plaque enfoncée n\'ouvre pas la porte');
 });
 
 test('se tenir soi-même sur la plaque n\'ouvre rien', () => {

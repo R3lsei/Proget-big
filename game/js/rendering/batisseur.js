@@ -24,7 +24,7 @@ import {
   sol, mur, murPerce, porte, paroiCourbe, plafondCaissons, lumiereSpot, COULEUR_SPOT,
   jardiniere, lierre, socleReceptacle, materiaux,
   borneTerminal, passerelle, fosse, panneauConsigne,
-  mezzanine, elevateur, EPAISSEUR_ELEVATEUR, casier,
+  mezzanine, elevateur, EPAISSEUR_ELEVATEUR, casier, obstacle,
 } from './kit.js';
 import { boiteDePlateforme } from '../physics/plateforme.js';
 import { mettreEnPage, placerConsigne } from './consigne.js';
@@ -259,6 +259,43 @@ export function batir(chambre) {
     });
   }
 
+  // ─── Épreuves ─────────────────────────────────────────────────────────────
+  //
+  // Les obstacles qui demandent un VERBE. Le champ existait depuis le début dans
+  // les déclarations de chambre et seul le vérificateur de résolubilité le
+  // lisait : rien ne le bâtissait, et aucune salle n'a jamais demandé autre
+  // chose qu'un poids. C'est ce qui rendait la caméra inutile.
+  //
+  // Une épreuve produit un FAIT une fois vaincue, exactement comme un terminal.
+  // Le reste du jeu — zones, sorties, indices — n'a donc rien de neuf à
+  // apprendre : il sait déjà raisonner sur des faits.
+  const epreuves = new Map();
+  for (const decl of chambre.epreuves ?? []) {
+    const piece = obstacle({
+      largeur: decl.largeur ?? 1.6, hauteur: decl.hauteur ?? 2,
+      affordance: decl.affordance, etat, type: decl.type ?? 'panneau',
+    });
+    const [nx, nz] = ORIENTATIONS[decl.mur ?? 'nord'].normale;
+    const murEnX = nx === 0;
+    const reculEpreuve = (murEnX ? enMetres(profondeur) : enMetres(largeur)) / 2;
+    const px = murEnX ? enMetres(decl.long ?? 0) : nx * (reculEpreuve - 0.09);
+    const pz = murEnX ? nz * (reculEpreuve - 0.09) : enMetres(decl.long ?? 0);
+    piece.position.set(px, 0, pz);
+    piece.rotation.y = Math.atan2(-nx, -nz);
+    groupe.add(piece);
+
+    epreuves.set(decl.id, {
+      ...decl,
+      x: px, z: pz,
+      groupe: piece,
+      ceder: piece.userData.ceder,
+      // Avancement de l'effort en cours, entre 0 et 1. Il vit ici et non dans la
+      // déclaration : une chambre décrit ce qui EST, jamais ce qui se passe.
+      avancement: 0,
+      vaincue: false,
+    });
+  }
+
   const passerelles = new Map();
   for (const decl of chambre.passerelles ?? []) {
     const pont = passerelle({
@@ -366,6 +403,7 @@ export function batir(chambre) {
     passerelles,
     elevateurs,
     casiers,
+    epreuves,
     objets: poserObjets(chambre, groupe),
     eclairage,
     porte: {

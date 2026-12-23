@@ -2,6 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>&#128247;</text></svg>">
 <title>NOVA-7 — chambres</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0b0d0e; overflow: hidden;
@@ -66,6 +67,18 @@
             text-shadow: 0 2px 18px rgba(0,0,0,.9); pointer-events: none;
             opacity: 0; transition: opacity .35s; }
   #carton.visible { opacity: 1; }
+  /* Jauge d'effort. Juste sous la mire, là où le regard est déjà : une barre
+     posée en bas de l'écran obligerait à quitter des yeux ce sur quoi on peine.
+     Elle n'apparaît QUE pendant l'effort — une jauge vide en permanence est un
+     élément d'interface de plus, et le jeu en a déjà assez. */
+  #effort { position: fixed; left: 50%; top: calc(50% + 26px); width: 168px;
+            height: 6px; margin-left: -84px; border-radius: 3px;
+            background: rgba(10,14,16,.72); pointer-events: none;
+            opacity: 0; transition: opacity .18s; overflow: hidden; }
+  #effort.visible { opacity: 1; }
+  #effort-barre { height: 100%; width: 0; background: #d8a33a;
+                  transition: width .08s linear; }
+  #effort.impossible #effort-barre { background: #ff7a5c; }
   #chargement { position: fixed; inset: 0; display: grid; place-content: center;
                 background: #0b0d0e; color: #9fe8cd; letter-spacing: .04em; }
   #chargement.parti { display: none; }
@@ -83,6 +96,7 @@
 <div id="voile"></div>
 <div id="eclair"></div>
 <div id="carton"></div>
+<div id="effort"><div id="effort-barre"></div></div>
 
 <div id="scanner">
   <video id="scan-video" autoplay playsinline muted></video>
@@ -238,6 +252,8 @@ indice.addEventListener('mousedown', (e) => {
 // afficher, et c'est tout. Le calcul de la trajectoire, lui, est une fonction
 // pure vérifiée sous Node — c'est le même partage que pour les consignes, et
 // c'est ce qui permet de tester une caméra sans navigateur.
+const effort = document.getElementById('effort');
+const effortBarre = document.getElementById('effort-barre');
 const voile = document.getElementById('voile');
 const eclair = document.getElementById('eclair');
 const carton = document.getElementById('carton');
@@ -313,7 +329,19 @@ setInterval(() => {
   // La note de service passe AVANT le message courant : c'est de
   // l'information sur le monde, pas un accusé de réception d'action. Un joueur
   // penché sur un terminal veut lire l'étiquette, pas « Rien à portée ».
-  hud.textContent = partie.note
+  // Jauge d'effort : visible seulement face à une épreuve.
+  const e = partie.epreuve;
+  effort.classList.toggle('visible', Boolean(e));
+  if (e) {
+    effortBarre.style.width = `${Math.round(e.avancement * 100)}%`;
+    // Rouge quand rien dans les mains ne peut y arriver. La couleur dit en une
+    // image ce que le texte dit en une phrase, et elle le dit AVANT qu'on ait
+    // lu — c'est elle qui évite de tenir la touche pour rien.
+    effort.classList.toggle('impossible', !e.possible);
+  }
+
+  hud.textContent = (e && e.message)
+    || partie.note
     || partie.dernierMessage
     || (partie.vise ? `E — prendre ${partie.vise}` : 'Cliquez pour capturer la souris.');
   // On ne réécrit QUE la ligne d'état. Reconstruire tout le panneau à chaque
