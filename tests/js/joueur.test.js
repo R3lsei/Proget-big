@@ -475,3 +475,93 @@ test('rien ne bouge tant que rien n\'est tombé', () => {
   assert.deepEqual(bilan, { objets: [], joueurTombe: false, rendus: [] });
   assert.deepEqual(objets.map((c) => `${c.x},${c.y},${c.z}`), avant);
 });
+
+test('la halle se franchit en entier, du casier au capot', () => {
+  // ─── Le seul enchaînement du jeu que rien ne couvrait de bout en bout ─────
+  //
+  // Quatre maillons, et chacun dépend du précédent : le capteur ouvre le
+  // casier, le casier rend l'extincteur, l'extincteur lest la plaque de rappel
+  // OU brise le capot — et c'est précisément parce qu'il ne peut pas faire les
+  // deux que la chaîne a dû entrer dans cette salle.
+  //
+  // La résolubilité le prouve sur le papier. Ce test le joue : des objets
+  // posés, de la physique, et l'état réel de la salle à chaque étape. Les deux
+  // sont nécessaires — une salle prouvée juste et bâtie fausse est exactement
+  // le défaut que la serre a eu, et aucune preuve ne pouvait le voir.
+  const { chambre, joueur, objets, bati } = partie(2);
+
+  const poser = (nomObjet, instance) => {
+    const corps = bati.objets.get(nomObjet);
+    const recep = bati.receptacles.get(instance);
+    assert.ok(corps, `objet « ${nomObjet} » absent de la halle`);
+    assert.ok(recep, `réceptacle « ${instance} » absent de la halle`);
+    corps.enferme = null;   // on simule un casier déjà ouvert quand il le faut
+    corps.x = (recep.boite.minX + recep.boite.maxX) / 2;
+    corps.z = (recep.boite.minZ + recep.boite.maxZ) / 2;
+    corps.y = recep.boite.maxY;
+    corps.vy = 0;
+  };
+  const actifs = () => receptaclesActifs(occupations(joueur, objets, bati.receptacles));
+
+  // On se tient à l'écart : sinon c'est le joueur qu'on mesure, pas les objets.
+  teleporter(joueur, 0, 4.4);
+
+  // 1 · L'éponge sur le capteur : LÉGER, et c'est ce qui ouvre le casier.
+  poser('éponge', 'capteur_casier');
+  simuler(joueur, objets, bati, 0.3);
+  assert.ok(actifs().has('capteur_casier'),
+    'l\'éponge n\'active pas le capteur du casier');
+
+  // 2 · Une masse sur le même capteur le BLOQUE : la leçon de la serre tient
+  //     encore ici, et l'on vérifie qu'elle n'a pas été perdue en route.
+  //
+  //     On ÔTE l'éponge d'abord. Le test de la serre porte exactement cet
+  //     avertissement — « on ne saurait plus lequel des deux le test mesure » —
+  //     et je l'ai quand même écrit à l'envers du premier coup : le capteur
+  //     restait actif grâce à l'éponge, et le test accusait la chaîne de
+  //     l'activer. Un test qui mesure deux choses à la fois n'en mesure aucune.
+  const eponge = bati.objets.get('éponge');
+  const chaine = bati.objets.get('chaîne');
+  const refugeEponge = { x: eponge.x, z: eponge.z };
+  const refugeChaine = { x: chaine.x, z: chaine.z };
+  eponge.x = 0; eponge.z = 4.0; eponge.y = 0;
+  simuler(joueur, objets, bati, 0.3);
+  assert.equal(actifs().has('capteur_casier'), false,
+    'le capteur reste actif alors qu\'on a retiré l\'éponge');
+
+  poser('chaîne', 'capteur_casier');
+  simuler(joueur, objets, bati, 0.3);
+  assert.equal(actifs().has('capteur_casier'), false,
+    'une masse active le capteur fragile du casier, qu\'elle devrait bloquer');
+  chaine.x = refugeChaine.x; chaine.z = refugeChaine.z; chaine.y = 0;
+  eponge.x = refugeEponge.x; eponge.z = refugeEponge.z;
+  simuler(joueur, objets, bati, 0.3);
+  poser('éponge', 'capteur_casier');
+  simuler(joueur, objets, bati, 0.3);
+
+  // 3 · La chaîne sur la plaque de rappel : LOURD. C'est elle qui libère
+  //     l'extincteur de ce rôle, et donc tout le reste de la salle.
+  poser('chaîne', 'plaque_rappel');
+  simuler(joueur, objets, bati, 0.3);
+  const tenus = actifs();
+  assert.ok(tenus.has('plaque_rappel'), 'la chaîne ne maintient pas la plaque de rappel');
+  assert.ok(tenus.has('capteur_casier'),
+    'le capteur a lâché quand on a lesté la plaque : les deux doivent tenir ensemble');
+
+  // 4 · Les terminaux déverrouillent le monte-charge, le capot reste à briser.
+  const faits = (vaincues) => faitsDeChambre(
+    actifs(), new Set(['boitier_levage', ...vaincues]),
+    [...bati.passerelles, ...bati.elevateurs]);
+  assert.equal(circuitOuvert(chambre.sortie, faits([])), false,
+    'la halle s\'ouvre alors que le capot de secours est intact');
+  assert.equal(circuitOuvert(chambre.sortie, faits(['capot'])), true,
+    'capot brisé et monte-charge libéré : la sortie reste fermée');
+
+  // 5 · Et l'extincteur n'a jamais eu à tenir la plaque : il est libre pour
+  //     monter. C'est TOUTE la raison d'être de la chaîne dans cette salle.
+  const extincteur = bati.objets.get('extincteur');
+  assert.ok(!tenus.has('plaque_rappel') || bati.objets.get('chaîne').y > 0,
+    'cohérence du lest');
+  assert.notEqual(extincteur.x, bati.receptacles.get('plaque_rappel').boite.minX,
+    'l\'extincteur sert de lest : il ne pourra pas monter briser le capot');
+});

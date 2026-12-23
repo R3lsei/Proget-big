@@ -533,3 +533,38 @@ test('ce qu\'un casier enferme est POSÉ dans ce casier', () => {
     }
   }
 });
+
+test('une épreuve qui garde la sortie est au niveau de la sortie', () => {
+  // ─── Ce que cette règle empêche ───────────────────────────────────────────
+  //
+  // La halle a sa porte en mezzanine, à 2,80 m, et son capot de secours au même
+  // niveau : le monte-charge t'y amène, et c'est seulement là-haut que le capot
+  // se brise. Ramené au sol, il reste franchissable — la salle ne devient pas
+  // infinissable — mais il cesse d'avoir un sens : on briserait au rez-de-
+  // chaussée le verrou d'une porte située un étage plus haut, et l'extincteur
+  // n'aurait plus besoin de monter.
+  //
+  // Une mutation l'a montré en survivant à toute la batterie : rien ne regardait
+  // la hauteur d'une épreuve. Un défaut qui ne casse rien et qui vide un niveau
+  // de sa logique est exactement ce qu'aucun test ne voit jamais venir.
+  for (const chambre of CHAMBRES) {
+    const hauteurPorte = chambre.porte?.y ?? 0;
+    for (const epreuve of chambre.epreuves ?? []) {
+      if (!nomme(chambre.sortie, epreuve.id)) continue;
+      assert.equal(epreuve.hauteurPose ?? 0, hauteurPorte,
+        `${chambre.id} : « ${epreuve.id} » garde la sortie depuis `
+        + `${epreuve.hauteurPose ?? 0} m alors que la porte est à ${hauteurPorte} m`);
+    }
+  }
+});
+
+/** Cette condition nomme-t-elle ce fait, à n'importe quelle profondeur ? */
+function nomme(condition, id) {
+  if (typeof condition === 'string') return condition === id;
+  if (!condition || typeof condition !== 'object') return false;
+  for (const forme of ['toutes', 'auMoins', 'sans']) {
+    if (Array.isArray(condition[forme])
+      && condition[forme].some((c) => nomme(c, id))) return true;
+  }
+  return false;
+}
