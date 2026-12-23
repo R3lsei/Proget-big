@@ -211,8 +211,20 @@ export function zonesAtteintes(salle, catalogue) {
     // Une épreuve à recours est acquise d'office : la salle offre de quoi la
     // vaincre sans rien exiger du joueur. Sans cette ligne, une zone qu'elle
     // ouvre serait déclarée hors d'atteinte alors qu'on y accède toujours.
+    //
+    // Et une épreuve SANS recours est acquise dès qu'un objet atteignable sait
+    // faire son verbe. C'est la même règle que pour un terminal, à ceci près
+    // qu'on demande une affordance au lieu d'un type de prise — et l'oublier
+    // avait un effet qu'aucun message ne laissait deviner : la cage du bloc de
+    // confinement, qui s'ouvre sur un cadenas crocheté, était déclarée hors
+    // d'atteinte, donc la masse qu'elle contient inaccessible, donc la salle
+    // infinissable. Le diagnostic affiché nommait la plaque, trois maillons
+    // plus loin que la cause.
     for (const epreuve of salle.epreuves ?? []) {
-      if (epreuve.recours) faits.add(epreuve.id);
+      if (epreuve.recours) { faits.add(epreuve.id); continue; }
+      if (objetsCapables({ affordance: epreuve.affordance }, disponibles).length > 0) {
+        faits.add(epreuve.id);
+      }
     }
 
     for (const [zone, condition] of Object.entries(salle.zones ?? {})) {

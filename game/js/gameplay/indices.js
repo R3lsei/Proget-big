@@ -133,6 +133,27 @@ const PARCOURS = Object.freeze({
       texte: 'Le capot est brisé. La sortie est devant vous.',
     },
   ],
+
+  c04_bloc: [
+    {
+      // Le cadenas d'abord : c'est le premier maillon, et tant qu'il tient, la
+      // seule masse de la salle est hors d'atteinte. Un indice qui parlerait de
+      // la plaque enverrait chercher ce qui n'existe pas encore.
+      quand: (f) => f.has('cadenas'),
+      texte: 'La cage est cadenassée. Un cadenas se CROCHÈTE : approchez-vous '
+        + 'avec quelque chose de fin, d\'allongé et de rigide, puis maintenez E. '
+        + 'Il y en a un dans la salle, mais ce n\'est pas un outil.',
+    },
+    {
+      quand: (f) => f.has('plaque'),
+      texte: 'La cage est ouverte. Ce qu\'elle contient est la seule chose assez '
+        + 'lourde pour la plaque du sol.',
+    },
+    {
+      quand: () => false,
+      texte: 'La plaque est enfoncée. La porte est ouverte.',
+    },
+  ],
 });
 
 /**

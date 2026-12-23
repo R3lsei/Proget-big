@@ -498,14 +498,25 @@ test('une chaîne est vraiment une chaîne : couper un maillon bloque la salle',
       .map(([nom]) => nom);
     assert.ok(enferme.length > 0, `${chambre.id} : le casier n'enferme rien`);
 
-    // Salle privée de ce qui ouvre le casier : la clé du premier maillon.
-    const ampute = {
-      ...chambre,
-      receptacles: Object.fromEntries(Object.entries(chambre.receptacles)
-        .filter(([, d]) => d.type !== 'capteur_fragile')),
-    };
-    assert.equal(verifierSalle(ampute, chercher).resoluble, false,
-      `${chambre.id} : franchissable sans ouvrir le casier — la chaîne est contournable`);
+    // Salle privée de CE QUI OUVRE le casier, quel qu'il soit : la clé du
+    // premier maillon. Ce test ne connaissait qu'une façon de l'ouvrir — un
+    // capteur fragile — et une salle dont la cage s'ouvre sur une ÉPREUVE le
+    // passait sans que rien ne soit vérifié. Un test qui ne s'applique plus
+    // reste vert : c'est la pire des deux façons d'échouer.
+    for (const casier of chambre.casiers) {
+      const ouvreur = casier.condition;
+      const ampute = {
+        ...chambre,
+        receptacles: Object.fromEntries(
+          Object.entries(chambre.receptacles ?? {}).filter(([id]) => id !== ouvreur)),
+        terminaux: Object.fromEntries(
+          Object.entries(chambre.terminaux ?? {}).filter(([id]) => id !== ouvreur)),
+        epreuves: (chambre.epreuves ?? []).filter((e) => e.id !== ouvreur),
+      };
+      assert.equal(verifierSalle(ampute, chercher).resoluble, false,
+        `${chambre.id} : franchissable sans ouvrir « ${casier.id} » `
+        + `— la chaîne est contournable`);
+    }
   }
 });
 
@@ -524,11 +535,26 @@ test('ce qu\'un casier enferme est POSÉ dans ce casier', () => {
       for (const nom of enfermes) {
         const pose = chambre.poses?.[nom];
         assert.ok(pose, `${chambre.id} : « ${nom} » est enfermé mais n'est posé nulle part`);
-        const d = Math.hypot(
-          enMetres(pose.x) - coffret.x, enMetres(pose.z) - coffret.z);
-        assert.ok(d <= PROFONDEUR_CASIER + 0.35,
-          `${chambre.id} : « ${nom} » est déclaré dans « ${decl.id} » mais posé `
-          + `à ${d.toFixed(2)} m du coffret — la chaîne se saute en se baissant`);
+        // ─── Entre le fond du coffret et sa façade, pas « à 77 cm du centre »
+        //
+        // La version précédente mesurait une DISTANCE au centre du coffret, ce
+        // qui acceptait autant « dans la cage » que « derrière la cloison » :
+        // les deux sont à la même distance, de part et d'autre. La cage du bloc
+        // de confinement est passée ainsi, sa masse enfouie à 73 cm dans le mur,
+        // et la seule chose qui l'ait révélé est qu'on ne pouvait pas la viser
+        // une fois la cage ouverte — en jeu, pas en test.
+        //
+        // La bonne condition n'est pas une distance, c'est un CÔTÉ : l'objet est
+        // dans le coffret, donc entre sa façade et son fond, du côté de la pièce.
+        const versLaPiece = coffret.z < 0 ? 1 : -1;
+        const long = (enMetres(pose.z) - coffret.z) * versLaPiece;
+        const lateral = Math.abs(enMetres(pose.x) - coffret.x);
+        assert.ok(long >= -0.06 && long <= PROFONDEUR_CASIER + 0.18,
+          `${chambre.id} : « ${nom} » est déclaré dans « ${decl.id} » et posé `
+          + `${long < 0 ? `${(-long).toFixed(2)} m DERRIÈRE la paroi` : `${long.toFixed(2)} m devant le coffret`}`
+          + ' — la chaîne se saute en se baissant');
+        assert.ok(lateral <= 0.5,
+          `${chambre.id} : « ${nom} » est décalé de ${lateral.toFixed(2)} m sur le côté du coffret`);
       }
     }
   }

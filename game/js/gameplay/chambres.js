@@ -518,7 +518,97 @@ const HALLE = {
 };
 
 /** Chambres du jeu, dans l'ordre de progression. */
-export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE]);
+/**
+ * ═══ ACTE II ═══════════════════════════════════════════════════════════════
+ *
+ * SALLE 4 — Bloc de confinement.
+ *
+ * ─── Ce qu'elle apprend, et pourquoi dans cet ordre ─────────────────────────
+ *
+ * Premier verbe de l'acte II : CROCHETER. Et surtout, première fois que la
+ * salle enchaîne un verbe à un mécanisme — « une chose active une chose ».
+ *
+ *   le cadenas s'ouvre   →   la cage s'ouvre   →   la masse est dedans
+ *                                               →   la plaque s'enfonce
+ *                                               →   la porte cède
+ *
+ * Trois salles durant, le joueur a cherché quoi POSER. Ici il doit d'abord
+ * obtenir de quoi poser, et c'est la chaîne entière qu'il faut voir avant de
+ * faire le premier geste. C'est la seule difficulté neuve de la salle : le
+ * crochetage lui-même reste simple, parce qu'on n'enseigne pas deux choses à
+ * la fois.
+ *
+ * ─── Le choix des objets est la moitié du réglage ───────────────────────────
+ *
+ * Le trombone crochète à qualité 0,67 : SEPT SECONDES. Et il est seul à le
+ * pouvoir, parce que tout ce qui crochète bien — couteau, tournevis, stylo,
+ * fourchette — a été tenu HORS de cette salle délibérément. Montré à la
+ * caméra, n'importe quel couteau descend à une seconde.
+ *
+ * L'écart ne vient donc pas du verbe mais de l'inventaire de la pièce, et
+ * c'est là qu'il se règle : un verbe n'est ni facile ni difficile en soi, il
+ * l'est par rapport à ce que la salle laisse traîner.
+ */
+const BLOC = {
+  id: 'c04_bloc',
+  titre: 'Bloc de confinement',
+  etat: 'envahi',
+  taille: { largeur: 10, profondeur: 8 },
+  verriere: 'est',
+
+  // Le trombone est posé bien en vue sur le socle, et pas jeté au sol : il fait
+  // quatre centimètres. Un objet de cette taille perdu au milieu d'une salle de
+  // dix mètres n'est pas une énigme, c'est une fouille — et une fouille ne se
+  // résout pas, elle s'endure.
+  objets: ['trombone', 'brique', 'éponge'],
+  poses: {
+    trombone: { x: -3.6, z: 2.2 },
+    'éponge': { x: 2.4, z: 2.8 },
+    // DANS la cage : ces coordonnées SONT celles du coffret, calculées comme
+    // celles de la salle 3. Une déclaration `dans` que la géométrie contredit
+    // donne une salle prouvée juste et bâtie fausse.
+    // -3,65 module = -4,38 m : entre la façade du coffret (-4,77 m) et son fond
+    // utile (-4,35 m). Posée à -4,58 module, elle était 73 cm DERRIÈRE la
+    // cloison — invisible, invisable, et pourtant déclarée « dans la cage ».
+    brique: { x: 3.6, z: -3.65 },
+  },
+
+  epreuves: [{
+    id: 'cadenas',
+    affordance: 'crocheter',
+    libelle: 'Cadenas de la cage',
+    mur: 'nord', long: 3.6,
+    largeur: 0.9, hauteur: 1.1,
+  }],
+
+  // La cage s'ouvre sur le FAIT produit par l'épreuve. Rien de neuf dans le
+  // moteur : un casier a toujours su s'ouvrir sur un fait, et une épreuve en
+  // produit un comme n'importe quel terminal. C'est exactement ce qu'on gagne à
+  // n'avoir qu'un seul vocabulaire pour tous les mécanismes.
+  casiers: [
+    { id: 'cage', mur: 'nord', long: 3.6, hauteurPose: 0, hauteur: 1.5, condition: 'cadenas' },
+  ],
+  zones: { cage: 'cadenas' },
+  dans: { brique: 'cage' },
+
+  receptacles: {
+    plaque: { type: 'plaque_pression', x: -2.4, z: -2.4 },
+  },
+
+  sortie: { toutes: ['cadenas', 'plaque'] },
+  porte: { mur: 'ouest', ouverture: 2 },
+
+  consigne: {
+    titre: 'Bloc de confinement — procédure',
+    corps: 'La cage de stockage est cadenassée. Rien dans ce bloc n\'est assez '
+      + 'lourd pour la plaque, SAUF ce qu\'elle contient.',
+    rappel: 'Un cadenas se crochète avec quelque chose de fin et d\'allongé. '
+      + 'Maintenez E devant lui.',
+  },
+  notes: {},
+};
+
+export const CHAMBRES = Object.freeze([REVEIL, SERRE, HALLE, BLOC]);
 
 /**
  * Tous les faits qu'une salle peut produire.

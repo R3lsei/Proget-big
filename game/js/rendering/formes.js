@@ -104,6 +104,17 @@ export const SILHOUETTES = Object.freeze({
     { forme: 'cylindre', taille: [0.028, 0.07, 0.028], position: [0, 0.335, 0], teinte: 'metal_sombre' },
     { forme: 'boite', taille: [0.10, 0.02, 0.02], position: [0.05, 0.355, 0], teinte: 'metal_sombre' },
   ],
+  // Un trombone : un fil plat replié deux fois sur lui-même. Trois barres et
+  // deux coudes suffisent — ce qu'on reconnaît d'un trombone, c'est sa boucle
+  // allongée, pas le détail de sa courbure. Il est minuscule, et c'est voulu :
+  // le joueur doit comprendre en le voyant que ce n'est pas un outil, c'est un
+  // dépannage.
+  trombone: [
+    { forme: 'boite', taille: [0.009, 0.009, 0.052], position: [0, 0.0045, 0], teinte: 'metal' },
+    { forme: 'boite', taille: [0.009, 0.009, 0.042], position: [0.011, 0.0045, 0.004], teinte: 'metal' },
+    { forme: 'boite', taille: [0.031, 0.009, 0.009], position: [0.005, 0.0045, -0.025], teinte: 'metal' },
+    { forme: 'boite', taille: [0.022, 0.009, 0.009], position: [0.006, 0.0045, 0.020], teinte: 'metal' },
+  ],
   // Une chaîne ne se dessine pas maillon par maillon — trente maillons pour un
   // objet qu'on regarde deux secondes, c'est payer une géométrie qu'on ne verra
   // jamais. Ce qu'il faut rendre, c'est la SILHOUETTE : un tas lové, bas, large,

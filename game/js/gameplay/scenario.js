@@ -109,6 +109,26 @@ export const REPLIQUES = Object.freeze({
         + 'monte dessus pendant que le gyrophare tourne.',
     },
   ],
+
+  c04_bloc: [
+    {
+      id: 'bloc_1',
+      quand: () => true,
+      texte: 'Bloc de confinement. C\'est ici qu\'ils enfermaient ce qu\'ils ne '
+        + 'voulaient pas voir sortir. Je ne sais pas encore si ça te concerne.',
+    },
+    {
+      id: 'bloc_2',
+      quand: (f) => f.secondes > 18,
+      texte: 'La cage est cadenassée, et il n\'y a rien d\'assez lourd dehors. '
+        + 'Ce qu\'il te faut est à l\'intérieur — commence par le cadenas.',
+    },
+    {
+      id: 'bloc_3',
+      quand: (f) => f.vaincues.has('cadenas'),
+      texte: 'Le cadenas a lâché. Prends ce qu\'il y a dedans.',
+    },
+  ],
 });
 
 /**
