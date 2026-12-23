@@ -1626,10 +1626,18 @@ export function obstacle({
   // est qu'il coupe. Lui donner la silhouette d'un obstacle ferait croire à un
   // passage bloqué, et le joueur chercherait à le franchir.
   if (type === 'arete') {
+    // En TÔLE CLAIRE, et non dans le métal sombre de la structure. Vérifié en
+    // jeu : un `structure` (0x2f3538, metalness 0,85) posé à plat contre une
+    // cloison blanche ne rend pas gris sombre, il rend NOIR — un rectangle
+    // opaque sans un détail. C'est exactement ce que dit déjà le commentaire de
+    // l'ossature de verrière : une surface de métal sombre vue de face est un
+    // trou, quel que soit l'éclairage. Et un recours que le joueur doit trouver
+    // est la dernière chose qu'on peut se permettre de rendre invisible.
     const support = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.3, 0.16), m.structure);
+      new THREE.BoxGeometry(0.46, 0.3, 0.16), m.ossature);
     support.position.y = 0.82;
     support.castShadow = true;
+    support.receiveShadow = true;
     groupe.add(support);
     // La dentelure : quatre éclats inclinés, qui accrochent la lumière. C'est
     // ce scintillement qui dit « tranchant » sans un mot.
@@ -1641,6 +1649,19 @@ export function obstacle({
       dent.castShadow = true;
       groupe.add(dent);
     }
+    // Un liseré ambre sous le support. Le jeu n'a qu'une règle visuelle et il
+    // s'y tient : CE QUI BRILLE SE MANIPULE. Une barre fine plutôt qu'une face
+    // émissive, parce qu'une surface qui émet sature en blanc pur sous le
+    // bloom — c'est le défaut B-030, rencontré trois fois, et il tient toujours
+    // à la surface et jamais au réglage.
+    const lisere = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.028, 0.03),
+      new THREE.MeshStandardMaterial({
+        color: 0x1c2226, emissive: 0xd8a33a, emissiveIntensity: 0.5,
+        roughness: 0.4, metalness: 0.3,
+      }));
+    lisere.position.set(0, 0.665, 0.085);
+    groupe.add(lisere);
     groupe.userData.ceder = () => {};
     return groupe;
   }

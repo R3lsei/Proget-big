@@ -79,6 +79,15 @@
   #effort-barre { height: 100%; width: 0; background: #d8a33a;
                   transition: width .08s linear; }
   #effort.impossible #effort-barre { background: #ff7a5c; }
+  /* Sous-titre des répliques. Indispensable et pas décoratif : la synthèse
+     vocale française manque sur beaucoup de navigateurs, et sans texte le récit
+     disparaîtrait entièrement sans que personne ne sache qu'il a existé. */
+  #replique { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%);
+              max-width: 620px; padding: 10px 16px; border-radius: 6px;
+              background: rgba(8,11,13,.82); color: #e8dcc8; font-size: 15px;
+              line-height: 1.45; text-align: center; pointer-events: none;
+              opacity: 0; transition: opacity .35s; font-style: italic; }
+  #replique.visible { opacity: 1; }
   #chargement { position: fixed; inset: 0; display: grid; place-content: center;
                 background: #0b0d0e; color: #9fe8cd; letter-spacing: .04em; }
   #chargement.parti { display: none; }
@@ -97,6 +106,7 @@
 <div id="eclair"></div>
 <div id="carton"></div>
 <div id="effort"><div id="effort-barre"></div></div>
+<div id="replique"></div>
 
 <div id="scanner">
   <video id="scan-video" autoplay playsinline muted></video>
@@ -252,6 +262,9 @@ indice.addEventListener('mousedown', (e) => {
 // afficher, et c'est tout. Le calcul de la trajectoire, lui, est une fonction
 // pure vérifiée sous Node — c'est le même partage que pour les consignes, et
 // c'est ce qui permet de tester une caméra sans navigateur.
+const replique = document.getElementById('replique');
+let repliqueVue = null;
+let repliqueJusqua = 0;
 const effort = document.getElementById('effort');
 const effortBarre = document.getElementById('effort-barre');
 const voile = document.getElementById('voile');
@@ -329,6 +342,21 @@ setInterval(() => {
   // La note de service passe AVANT le message courant : c'est de
   // l'information sur le monde, pas un accusé de réception d'action. Un joueur
   // penché sur un terminal veut lire l'étiquette, pas « Rien à portée ».
+  // Sous-titre : il reste affiché le temps de la lecture, pas le temps d'une
+  // image. On compte environ seize caractères par seconde, avec un plancher de
+  // trois secondes — en dessous, une réplique courte disparaît avant qu'on ait
+  // tourné les yeux vers elle.
+  if (partie.replique && partie.replique !== repliqueVue) {
+    repliqueVue = partie.replique;
+    replique.textContent = partie.replique;
+    replique.classList.add('visible');
+    repliqueJusqua = performance.now() + Math.max(3000, partie.replique.length * 62);
+  }
+  if (repliqueVue && performance.now() > repliqueJusqua) {
+    replique.classList.remove('visible');
+    repliqueVue = null;
+  }
+
   // Jauge d'effort : visible seulement face à une épreuve.
   const e = partie.epreuve;
   effort.classList.toggle('visible', Boolean(e));

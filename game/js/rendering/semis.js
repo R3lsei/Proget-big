@@ -21,7 +21,7 @@
 //   · varier d'une partie à l'autre                 (une graine, un résultat)
 
 import { MODULE } from './kit.js';
-import { solPorte } from './plan.js';
+import { solPorte, positionEpreuve } from './plan.js';
 import { ESPECES } from './vegetation.js';
 
 /**
@@ -197,6 +197,14 @@ export function interdits(chambre, depart) {
     // une fois le pont rétracté — le même défaut que l'herbe dans le vide.
     const demi = Math.max(decl.largeur ?? 2, decl.longueur ?? 3) * MODULE / 2;
     rond(decl.x * MODULE, decl.z * MODULE, demi + 0.5);
+  }
+  for (const decl of chambre.epreuves ?? []) {
+    // Un obstacle est plaqué contre une paroi : large et mince, comme le lierre.
+    // Le traiter en disque de sa largeur stériliserait tout un coin de salle —
+    // et le laisser hors de cette liste a mis une caisse devant l'arête de la
+    // salle 1, exactement ce que l'en-tête de cette fonction annonçait.
+    const place = positionEpreuve(chambre, decl);
+    rect(place.x, place.z, place.demiLargeur, 0.75, place.rotation);
   }
   for (const pose of Object.values(chambre.poses ?? {})) {
     rond(pose.x * MODULE, pose.z * MODULE, 0.7);

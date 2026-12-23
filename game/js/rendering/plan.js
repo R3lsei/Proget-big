@@ -305,3 +305,37 @@ export function departDe(chambre) {
     yaw: Math.atan2(-nx, -nz),
   };
 }
+
+/**
+ * Où se trouve une épreuve, en mètres.
+ *
+ * ─── La même leçon, pour la troisième fois ──────────────────────────────────
+ *
+ * Trois programmes ont besoin de cette position : le bâtisseur qui pose
+ * l'obstacle, le semis qui doit s'en écarter, et quiconque voudra demain y
+ * accrocher autre chose. La salle 2 a payé une divergence de ce genre — des
+ * plaques déclarées au-delà du gouffre et bâties en deçà — puis le casier de la
+ * salle 3, déclaré dedans et posé deux mètres plus loin. Les deux fois, chacun
+ * des calculs était juste DE SON CÔTÉ, et c'est bien pour cela que rien ne
+ * pouvait le voir.
+ *
+ * La première conséquence s'est vue tout de suite : le mobilier se posait
+ * par-dessus l'arête de la salle 1. Le commentaire de `interdits` avait écrit
+ * d'avance ce qui allait arriver — « une liste tenue à la main oublierait le
+ * mécanisme ajouté la semaine suivante ».
+ */
+export function positionEpreuve(chambre, decl) {
+  const [nx, nz] = ORIENTATIONS[decl.mur ?? 'nord'].normale;
+  const { largeur, profondeur } = chambre.taille;
+  const murEnX = nx === 0;
+  const recul = (murEnX ? enMetres(profondeur) : enMetres(largeur)) / 2;
+  return {
+    x: murEnX ? enMetres(decl.long ?? 0) : nx * (recul - 0.09),
+    z: murEnX ? nz * (recul - 0.09) : enMetres(decl.long ?? 0),
+    rotation: Math.atan2(-nx, -nz),
+    // Demi-largeur du dégagement à réserver. Un obstacle sur lequel on peine
+    // pendant sept secondes a besoin qu'on puisse s'en approcher : la réserver
+    // trop juste remettrait une caisse devant.
+    demiLargeur: (decl.largeur ?? 1.6) / 2 + 0.45,
+  };
+}

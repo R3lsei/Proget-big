@@ -100,6 +100,57 @@ export function instantDePurge(sequence) {
  * joueur ait à la chercher. Elle se pose ensuite exactement à la hauteur des
  * yeux, à la position de départ : la reprise en main ne doit pas être un saut.
  */
+/**
+ * LE RÉVEIL — ouverture du jeu, chambre 1.
+ *
+ * ─── Ce qu'une ouverture doit faire, et ce qu'elle ne doit pas ─────────────
+ *
+ * Elle doit apprendre trois choses au joueur sans qu'il ait à lire :
+ *
+ *   où il est          un box de confinement, blanc, nu, une porte scellée
+ *   dans quel état     allongé, les poignets liés, la vue qui revient
+ *   qui lui parle      une voix, et elle vient de l'extérieur
+ *
+ * Elle ne doit PAS être longue. Dix secondes où l'on ne joue pas, au tout
+ * début, c'est déjà beaucoup — et c'est la seule séquence du jeu qu'un joueur
+ * verra forcément, y compris à sa cinquième partie.
+ *
+ * ─── La caméra se lève, et c'est tout le propos ─────────────────────────────
+ *
+ * On part à 0,35 m, couché, le regard au plafond. Elle se redresse jusqu'à
+ * hauteur d'œil en six secondes. Aucun texte n'a besoin de dire « vous vous
+ * réveillez » : le mouvement le dit, et il le dit dans la langue du joueur
+ * quelle qu'elle soit.
+ *
+ * Le voile bat deux fois avant de s'ouvrir — une paupière, pas un fondu. Un
+ * fondu au noir propre dirait « début de chapitre » ; un battement dit
+ * « quelqu'un reprend connaissance ».
+ */
+export const REVEIL = Object.freeze({
+  id: 'reveil',
+  cles: [
+    // Noir complet. On est couché sur la banquette, face au plafond.
+    { t: 0.0, position: [0, 0.35, 3.6], cible: [0, 2.6, 3.0], voile: 1 },
+    // Première paupière : à peine, et ça se referme.
+    { t: 1.1, position: [0, 0.35, 3.6], cible: [0, 2.6, 3.0], voile: 0.35 },
+    { t: 1.8, position: [0, 0.38, 3.6], cible: [0, 2.6, 3.1], voile: 0.72 },
+    // Deuxième : la vue revient, le plafond se précise.
+    { t: 2.9, position: [0, 0.42, 3.6], cible: [0, 2.6, 3.2], voile: 0.08 },
+    {
+      t: 3.6,
+      position: [0, 0.6, 3.6],
+      cible: [0, 2.2, 2.4],
+      voile: 0,
+      texte: 'SUJET 23',
+    },
+    // On se redresse. La pièce bascule du plafond vers la porte.
+    { t: 5.4, position: [0, 1.15, 3.58], cible: [0, 1.6, 1.2], texte: 'SUJET 23' },
+    { t: 7.2, position: [0, 1.5, 3.56], cible: [0, 1.5, -1.0] },
+    // Debout, face à la porte scellée. La partie commence ici.
+    { t: 8.4, position: [0, 1.62, 3.6], cible: [0, 1.5, -4.8] },
+  ],
+});
+
 export const ENTREE_HALLE = Object.freeze({
   id: 'entree_halle',
   cles: [

@@ -38,8 +38,9 @@ import {
 import { GABARIT_OBJET } from '../rendering/batisseur.js';
 import { avancerPlateforme } from '../physics/plateforme.js';
 import {
-  etatCinematique, dureeDe, instantDePurge, ENTREE_HALLE,
+  etatCinematique, dureeDe, instantDePurge, ENTREE_HALLE, REVEIL,
 } from '../rendering/cinematique.js';
+import { repliqueDe } from '../gameplay/scenario.js';
 import { GABARIT as GABARIT_JOUEUR } from './joueur.js';
 import { PORTEE_SAISIE } from '../physics/portage.js';
 import {
@@ -359,7 +360,16 @@ export function demarrer(canvas, indexChambre = 0) {
     // La cinématique d'entrée, s'il y en a une pour cette chambre. Lancée APRÈS
     // la capture des reflets : la caméra de la séquence traverse la salle, et
     // elle doit voir un décor déjà éclairé.
-    lancerCinematique(chambre.cinematique ? ENTREE_HALLE : null);
+    // Chaque salle nomme SA cinématique. Le champ était un booléen — il ne
+    // pouvait donc désigner qu'une seule séquence pour tout le jeu, et la
+    // deuxième à écrire aurait forcé à le réécrire de toute façon.
+    lancerCinematique({ reveil: REVEIL, entree_halle: ENTREE_HALLE }[chambre.cinematique] ?? null);
+    etat.dites = new Set();
+    etat.replique = null;
+    /** Secondes écoulées depuis que le joueur a la main. Horloge du récit. */
+    etat.secondesRecit = 0;
+    /** Instant, sur cette horloge, où la prochaine réplique peut partir. */
+    etat.repliqueLibreA = 0;
   }
   etat.chargerChambre = chargerChambre;
 
@@ -783,6 +793,41 @@ export function demarrer(canvas, indexChambre = 0) {
       coffret.ouvrir(coffret.progression);
     }
     etat.faits = faits;
+
+    // ─── La voix du Dr Lenoir ───────────────────────────────────────────────
+    //
+    // Accrochée aux FAITS, jamais à une horloge : un récit minuté double le
+    // rythme du joueur, et coupe celui qui va vite autant qu'il devance celui
+    // qui cherche. Muette pendant la cinématique — deux voix à la fois, dont
+    // l'une commente ce que l'autre montre, et l'on n'entend ni l'une ni l'autre.
+    if (!etat.cinematique) {
+      // L'horloge du RÉCIT n'est pas celle de la partie. `etat.secondes` tourne
+      // pendant la cinématique : à la fin du réveil elle marque déjà huit
+      // secondes, si bien que toute réplique conditionnée à « au bout de sept
+      // secondes » était éligible avant que le joueur n'ait fait un pas. Le
+      // récit se compte donc depuis l'instant où l'on reprend la main.
+      etat.secondesRecit += dt;
+
+      // Et deux répliques ne se chevauchent pas. Sans ce délai, la première et
+      // la deuxième partaient à une image d'intervalle : le sous-titre affichait
+      // l'une pendant un soixantième de seconde avant que l'autre ne l'écrase, et
+      // la voix de synthèse coupait la première au premier mot.
+      if (etat.secondesRecit >= etat.repliqueLibreA) {
+        const replique = repliqueDe(chambre.id, {
+          secondes: etat.secondesRecit, faits, actifs: etat.actifs,
+          vaincues: etat.vaincues, enclenches: etat.enclenches, ouverte: etat.ouverte,
+        }, etat.dites);
+        if (replique) {
+          etat.dites.add(replique.id);
+          etat.replique = replique.texte;
+          son.dire(replique.texte);
+          // Le temps de la dire : même base que le sous-titre, pour que l'oreille
+          // et l'œil ne se contredisent pas. Plus une respiration.
+          etat.repliqueLibreA = etat.secondesRecit
+            + Math.max(3, replique.texte.length / 16) + 0.9;
+        }
+      }
+    }
 
     const ouverteAvant = etat.ouverte;
     etat.ouverte = circuitOuvert(chambre.sortie, faits);

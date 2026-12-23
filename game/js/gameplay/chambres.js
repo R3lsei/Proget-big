@@ -79,6 +79,10 @@ const REVEIL = {
     rappel: 'C : montrez un objet à votre caméra pour l\'ajouter à la sacoche. '
       + 'E : prendre ou poser.',
   },
+  // Le réveil. La seule cinématique que TOUT joueur verra, y compris à sa
+  // cinquième partie : elle dure huit secondes et quatre dixièmes, et pas une de
+  // plus.
+  cinematique: 'reveil',
   // ─── L'ouverture du Sujet 23, et pourquoi elle est ICI ────────────────────
   //
   // Le joueur se réveille les poignets liés. Tant qu'ils tiennent, il ne ramasse
@@ -302,7 +306,7 @@ const HALLE = {
   // porte deux informations que rien d'autre ne transmet : la salle a un
   // ÉTAGE, et la sacoche vient d'être purgée. La purge y est montrée plutôt
   // qu'annoncée — sans quoi elle se lit comme une perte de progression.
-  cinematique: true,
+  cinematique: 'entree_halle',
   etat: 'envahi',
   // Deux fois la surface des salles précédentes, et surtout six mètres sous
   // plafond au lieu de trois. La hauteur est le sujet : dans un plafond bas,

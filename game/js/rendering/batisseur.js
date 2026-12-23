@@ -31,7 +31,7 @@ import { mettreEnPage, placerConsigne } from './consigne.js';
 import { formeDe, encombrement, TEINTES } from './formes.js';
 import {
   ORIENTATIONS, dallesDe, departDe, seuilDe, aFranchi, solPresent, solPorte, FLECHE_VERRIERE,
-  positionCasier, PROFONDEUR_CASIER,
+  positionCasier, PROFONDEUR_CASIER, positionEpreuve,
 } from './plan.js';
 
 // La géométrie d'une chambre — orientations, dalles, seuil, départ — a été
@@ -275,13 +275,14 @@ export function batir(chambre) {
       largeur: decl.largeur ?? 1.6, hauteur: decl.hauteur ?? 2,
       affordance: decl.affordance, etat, type: decl.type ?? 'panneau',
     });
-    const [nx, nz] = ORIENTATIONS[decl.mur ?? 'nord'].normale;
-    const murEnX = nx === 0;
-    const reculEpreuve = (murEnX ? enMetres(profondeur) : enMetres(largeur)) / 2;
-    const px = murEnX ? enMetres(decl.long ?? 0) : nx * (reculEpreuve - 0.09);
-    const pz = murEnX ? nz * (reculEpreuve - 0.09) : enMetres(decl.long ?? 0);
+    // Position lue dans `plan.js`, jamais recalculée ici : c'est le troisième
+    // mécanisme du jeu à avoir besoin de la même géométrie, et les deux
+    // premiers ont divergé faute d'une source unique.
+    const place = positionEpreuve(chambre, decl);
+    const px = place.x;
+    const pz = place.z;
     piece.position.set(px, 0, pz);
-    piece.rotation.y = Math.atan2(-nx, -nz);
+    piece.rotation.y = place.rotation;
     groupe.add(piece);
 
     epreuves.set(decl.id, {

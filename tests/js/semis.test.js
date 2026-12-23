@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 
 import { CHAMBRES } from '../../game/js/gameplay/chambres.js';
 import { semer, interdits, SEMABLES, DENSITE, VARIATION } from '../../game/js/rendering/semis.js';
-import { departDe, solPorte, solPresent } from '../../game/js/rendering/plan.js';
+import { departDe, solPorte, solPresent, positionEpreuve } from '../../game/js/rendering/plan.js';
 import { ESPECES } from '../../game/js/rendering/vegetation.js';
 import { MODULE } from '../../game/js/rendering/kit.js';
 
@@ -246,4 +246,26 @@ test('les zones interdites sont déduites de la chambre, pas listées à la main
   const zones = interdits(chambre, { x: 0, z: 3 });
   assert.ok(zones.some((z) => Math.hypot(z.x - MODULE, z.z - MODULE) < 0.01),
     'le réceptacle déclaré n\'a pas produit de zone interdite');
+});
+
+test('rien ne se pose sur une épreuve', () => {
+  // L'en-tête de `interdits` l'écrivait d'avance : « une liste tenue à la main
+  // oublierait le mécanisme ajouté la semaine suivante, et la plante pousserait
+  // dessus sans que rien ne le signale ». C'est arrivé le jour où les épreuves
+  // sont nées — une caisse s'est posée devant l'arête de la salle 1, seul
+  // recours de la salle pour qui n'a pas de webcam.
+  for (const chambre of CHAMBRES) {
+    for (const decl of chambre.epreuves ?? []) {
+      const place = positionEpreuve(chambre, decl);
+      const zones = interdits(chambre, departDe(chambre));
+      const couvre = zones.some((z) => {
+        const dx = Math.abs(z.x - place.x);
+        const dz = Math.abs(z.z - place.z);
+        if (z.rayon) return Math.hypot(dx, dz) <= z.rayon;
+        return dx <= z.demiX + 0.3 && dz <= z.demiZ + 0.3;
+      });
+      assert.ok(couvre,
+        `« ${decl.id} » de ${chambre.id} n'est protégée par aucune zone interdite`);
+    }
+  }
 });
